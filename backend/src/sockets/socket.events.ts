@@ -1,0 +1,12 @@
+export const SOCKET_EVENTS = {
+  CONNECTED_ACK: 'connection:ack',
+  CHAT_NEW_MESSAGE: 'chat:new_message',
+  CHAT_AI_TYPING: 'chat:ai_typing',
+  REQUEST_CREATED: 'request:created',
+  REQUEST_STATUS_UPDATED: 'request:status_updated',
+  REQUEST_REASSIGNED: 'request:reassigned',
+  REQUEST_COMPLETED: 'request:completed',
+  STAY_CHECKED_OUT: 'stay:checked_out',
+} as const;
+
+export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];

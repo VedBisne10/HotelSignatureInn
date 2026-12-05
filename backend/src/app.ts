@@ -1,0 +1,37 @@
+import cors from 'cors';
+import express, { Application } from 'express';
+import helmet from 'helmet';
+import { corsOptions } from './config/cors';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { apiRateLimiter } from './middleware/rateLimiter';
+import apiRouter from './routes';
+
+export const createApp = (): Application => {
+  const app = express();
+
+  // Trust reverse proxy headers in cloud / HTTPS deployments
+  app.set('trust proxy', 1);
+
+  // HTTP security headers & CORS
+  app.use(helmet());
+  app.use(cors(corsOptions));
+
+  // Strict payload size limits to prevent payload / prompt abuse
+  app.use(express.json({ limit: '32kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '32kb' }));
+
+  // Global API rate limiting
+  app.use('/api', apiRateLimiter);
+
+  // API v1 / root routes
+  app.use('/api', apiRouter);
+
+  // 404 & centralized error handling
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+};
+
+export const app = createApp();
+export default app;
