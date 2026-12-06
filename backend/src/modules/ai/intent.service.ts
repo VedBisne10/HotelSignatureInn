@@ -1,0 +1,97 @@
+import { DEPARTMENTS, DepartmentCode, REQUEST_PRIORITY } from '../../constants';
+import { GuestTurnContext, RawAiDecision } from './ai.types';
+import { rawAiDecisionSchema } from './ai.validation';
+
+export const parseAndValidateAiDecision = (rawJsonString: string): RawAiDecision => {
+  const parsedJson = JSON.parse(rawJsonString) as unknown;
+  const validated = rawAiDecisionSchema.parse(parsedJson);
+
+  return {
+    replyToGuest: validated.replyToGuest,
+    detectedLanguage: validated.detectedLanguage.toLowerCase(),
+    intent: validated.intent,
+    confidence: validated.confidence,
+    department: (validated.department as DepartmentCode | null) ?? null,
+    priority: validated.priority,
+    formattedRequest: validated.formattedRequest ?? null,
+  };
+};
+
+/**
+ * Deterministic safety fallback used ONLY when `OPENAI_API_KEY` is not yet configured
+ * or OpenAI experiences a transient outage, ensuring guest requests are never lost.
+ */
+export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDecision => {
+  const text = ctx.guestMessage.toLowerCase();
+  const guestLabel = `Mr./Ms. ${ctx.guestLastName}`;
+
+  if (/\b(wifi|wi-fi|password|internet|check-out|checkout|timing|hours|pool|breakfast)\b/.test(text)) {
+    return {
+      replyToGuest: `Here is the latest information for ${ctx.hotelName}:\n${ctx.knowledgeContext}`,
+      detectedLanguage: ctx.preferredLanguage || 'en',
+      intent: 'info_query',
+      confidence: 0.8,
+      department: null,
+      priority: REQUEST_PRIORITY.NORMAL,
+      formattedRequest: null,
+    };
+  }
+
+  if (/\b(towel|pillow|blanket|clean|housekeeping|soap|shampoo|laundry)\b/.test(text)) {
+    return {
+      replyToGuest: `Certainly! I have forwarded your housekeeping request for Room ${ctx.roomNumber}.`,
+      detectedLanguage: ctx.preferredLanguage || 'en',
+      intent: 'service_request',
+      confidence: 0.85,
+      department: DEPARTMENTS.HOUSEKEEPING,
+      priority: REQUEST_PRIORITY.NORMAL,
+      formattedRequest: `Request generated: ${ctx.guestMessage.trim()} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+    };
+  }
+
+  if (/\b(soup|sandwich|pizza|chai|coffee|tea|water|food|order|hungry|menu|dinner|lunch)\b/.test(text)) {
+    return {
+      replyToGuest: `Your order has been forwarded to our Restaurant & Room Service team for Room ${ctx.roomNumber}!`,
+      detectedLanguage: ctx.preferredLanguage || 'en',
+      intent: 'service_request',
+      confidence: 0.85,
+      department: DEPARTMENTS.RESTAURANT,
+      priority: REQUEST_PRIORITY.NORMAL,
+      formattedRequest: `Order generated: ${ctx.guestMessage.trim()} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+    };
+  }
+
+  if (/\b(ac|air condition|leak|plumb|light|tv|broken|repair|maintenance|heater)\b/.test(text)) {
+    return {
+      replyToGuest: `I have alerted our Maintenance team to assist you in Room ${ctx.roomNumber} right away.`,
+      detectedLanguage: ctx.preferredLanguage || 'en',
+      intent: 'service_request',
+      confidence: 0.85,
+      department: DEPARTMENTS.MAINTENANCE,
+      priority: REQUEST_PRIORITY.HIGH,
+      formattedRequest: `Request generated: ${ctx.guestMessage.trim()} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+    };
+  }
+
+  if (/\b(taxi|cab|airport|luggage|baggage|bellboy|wake-up|wakeup)\b/.test(text)) {
+    return {
+      replyToGuest: `I have notified our Concierge desk to assist Room ${ctx.roomNumber}.`,
+      detectedLanguage: ctx.preferredLanguage || 'en',
+      intent: 'service_request',
+      confidence: 0.85,
+      department: DEPARTMENTS.CONCIERGE,
+      priority: REQUEST_PRIORITY.NORMAL,
+      formattedRequest: `Request generated: ${ctx.guestMessage.trim()} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+    };
+  }
+
+  return {
+    replyToGuest: `I have forwarded your message to our Reception desk so a team member can assist Room ${ctx.roomNumber} shortly.`,
+    detectedLanguage: ctx.preferredLanguage || 'en',
+    intent: 'unclear_or_escalation',
+    confidence: 0.4,
+    department: DEPARTMENTS.RECEPTION,
+    priority: REQUEST_PRIORITY.NORMAL,
+    formattedRequest: `Escalated inquiry/request: ${ctx.guestMessage.trim()} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+  };
+};

@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { getDatabaseStatus } from '../config/database';
 import { env } from '../config/env';
+import { aiRouter } from '../modules/ai/ai.controller';
 import analyticsRouter from '../modules/analytics/analytics.routes';
 import authRouter from '../modules/auth/auth.routes';
+import chatRouter from '../modules/chat/chat.routes';
 import departmentsRouter from '../modules/departments/departments.routes';
 import employeesRouter from '../modules/employees/employees.routes';
 import guestSessionsRouter from '../modules/guest-sessions/guestsessions.routes';
@@ -42,8 +44,7 @@ apiRouter.use('/knowledge-base', knowledgeBaseRouter);
 apiRouter.use('/employees', employeesRouter);
 apiRouter.use('/requests', requestsRouter);
 apiRouter.use('/analytics', analyticsRouter);
-
-// Phase 4 chat & AI routing routes will mount here:
-// apiRouter.use('/chat', chatRouter);
+apiRouter.use('/chat', chatRouter);
+apiRouter.use('/ai', aiRouter);
 
 export default apiRouter;

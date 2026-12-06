@@ -6,10 +6,15 @@ import { registerGuestSessionValidator } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimiter';
 import { validateActiveGuestSession } from './modules/auth/auth.service';
+import { notifyGuestOnRequestCompletion } from './modules/chat/chat.service';
+import { registerRequestCompletionNotifier } from './modules/requests/requests.service';
 import apiRouter from './routes';
 
 // Register live checkout / QR revocation check for all Guest JWT requests
 registerGuestSessionValidator(validateActiveGuestSession);
+
+// Register AI localized completion notification hook when staff mark a ticket completed
+registerRequestCompletionNotifier(notifyGuestOnRequestCompletion);
 
 export const createApp = (): Application => {
   const app = express();
