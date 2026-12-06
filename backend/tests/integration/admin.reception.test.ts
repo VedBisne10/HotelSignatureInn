@@ -1,0 +1,240 @@
+import mongoose from 'mongoose';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../src/app';
+import { DEPARTMENTS, REQUEST_STATUS, ROLES } from '../../src/constants';
+import { EmployeeModel } from '../../src/modules/employees/employees.model';
+import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
+import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
+import { getFormattedKnowledgeContextForAI } from '../../src/modules/knowledge-base/knowledgebase.service';
+import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
+import { ServiceRequestModel } from '../../src/modules/requests/requests.model';
+import { RoomModel } from '../../src/modules/rooms/rooms.model';
+import { signStaffToken } from '../../src/utils/generateToken';
+
+describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
+  const app = createApp();
+
+  const adminId = new mongoose.Types.ObjectId().toString();
+  const adminToken = signStaffToken({
+    sub: adminId,
+    email: 'admin@signatureinn.com',
+    name: 'Admin User',
+    role: ROLES.ADMIN,
+  });
+
+  const receptionToken = signStaffToken({
+    sub: new mongoose.Types.ObjectId().toString(),
+    email: 'reception@signatureinn.com',
+    name: 'Reception Desk',
+    role: ROLES.RECEPTION,
+    department: DEPARTMENTS.RECEPTION,
+  });
+
+  const housekeepingToken = signStaffToken({
+    sub: new mongoose.Types.ObjectId().toString(),
+    email: 'hk@signatureinn.com',
+    name: 'Housekeeping Staff',
+    role: ROLES.DEPARTMENT_STAFF,
+    department: DEPARTMENTS.HOUSEKEEPING,
+  });
+
+  const restaurantToken = signStaffToken({
+    sub: new mongoose.Types.ObjectId().toString(),
+    email: 'chef@signatureinn.com',
+    name: 'Restaurant Staff',
+    role: ROLES.DEPARTMENT_STAFF,
+    department: DEPARTMENTS.RESTAURANT,
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('checks in multiple guests with unique printable QR codes and blocks non-reception staff', async () => {
+    const checkOutDate = new Date(Date.now() + 2 * 86400000).toISOString();
+
+    // Housekeeping staff cannot check guests in
+    const forbiddenRes = await request(app)
+      .post('/api/guest-sessions/check-in')
+      .set('Authorization', `Bearer ${housekeepingToken}`)
+      .send({
+        roomNumber: '101',
+        expectedCheckOutAt: checkOutDate,
+        guests: [{ firstName: 'John', lastName: 'Winston' }],
+      });
+    expect(forbiddenRes.status).toBe(403);
+
+    vi.spyOn(GuestSessionModel, 'findOne').mockResolvedValueOnce(null);
+    vi.spyOn(RoomModel, 'findOneAndUpdate').mockResolvedValueOnce(null);
+    vi.spyOn(GuestSessionModel, 'create').mockImplementationOnce((async (doc: unknown) => {
+      return new GuestSessionModel(doc as Record<string, unknown>);
+    }) as unknown as typeof GuestSessionModel.create);
+    vi.spyOn(QRCodeModel, 'insertMany').mockImplementationOnce((async (docs: unknown[]) => {
+      return docs.map((d) => new QRCodeModel(d as Record<string, unknown>));
+    }) as unknown as typeof QRCodeModel.insertMany);
+
+    const checkInRes = await request(app)
+      .post('/api/guest-sessions/check-in')
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({
+        roomNumber: '101',
+        expectedCheckOutAt: checkOutDate,
+        guests: [
+          { firstName: 'John', lastName: 'Winston' },
+          { firstName: 'Mary', lastName: 'Winston' },
+        ],
+      });
+
+    expect(checkInRes.status).toBe(201);
+    expect(checkInRes.body.data.qrCodes).toHaveLength(2);
+    const [qr1, qr2] = checkInRes.body.data.qrCodes;
+    expect(qr1.qrToken).not.toBe(qr2.qrToken);
+    expect(qr1.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+    expect(qr2.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+  });
+
+  it('checks out an active stay and revokes all associated QR codes', async () => {
+    const stayDoc = new GuestSessionModel({
+      roomNumber: '101',
+      status: 'active',
+      expectedCheckOutAt: new Date(Date.now() + 86400000),
+      guests: [
+        {
+          firstName: 'John',
+          lastName: 'Winston',
+          isPrimary: true,
+          qrToken: 'qr-john-101',
+          preferredLanguage: 'en',
+          isActive: true,
+        },
+      ],
+    });
+    vi.spyOn(stayDoc, 'save').mockResolvedValue(stayDoc);
+    vi.spyOn(GuestSessionModel, 'findById').mockResolvedValueOnce(stayDoc);
+    vi.spyOn(QRCodeModel, 'updateMany').mockResolvedValueOnce({
+      acknowledged: true,
+      modifiedCount: 1,
+      matchedCount: 1,
+      upsertedCount: 0,
+      upsertedId: null,
+    });
+    vi.spyOn(RoomModel, 'findOneAndUpdate').mockResolvedValueOnce(null);
+
+    const res = await request(app)
+      .post(`/api/guest-sessions/${stayDoc._id}/check-out`)
+      .set('Authorization', `Bearer ${receptionToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.stay.status).toBe('checked_out');
+    expect(res.body.data.revokedQrCount).toBe(1);
+    expect(stayDoc.guests[0].isActive).toBe(false);
+  });
+
+  it('creates Knowledge Base / Restaurant Menu items and formats AI context', async () => {
+    const menuDoc = new KnowledgeItemModel({
+      category: 'restaurant_menu',
+      title: 'Chicken Soup',
+      content: 'Herb chicken broth with warm bread',
+      price: 12,
+      currency: 'USD',
+      isAvailable: true,
+      isActive: true,
+    });
+
+    vi.spyOn(KnowledgeItemModel, 'create').mockResolvedValueOnce(
+      menuDoc as unknown as Awaited<ReturnType<typeof KnowledgeItemModel.create>>
+    );
+
+    const createRes = await request(app)
+      .post('/api/knowledge-base')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        category: 'restaurant_menu',
+        title: 'Chicken Soup',
+        content: 'Herb chicken broth with warm bread',
+        price: 12,
+        currency: 'USD',
+      });
+
+    expect(createRes.status).toBe(201);
+
+    vi.spyOn(KnowledgeItemModel, 'find').mockReturnValueOnce({
+      sort: vi.fn().mockResolvedValue([menuDoc]),
+    } as unknown as ReturnType<typeof KnowledgeItemModel.find>);
+
+    const formatted = await getFormattedKnowledgeContextForAI();
+    expect(formatted).toContain('[RESTAURANT MENU | Available] Chicken Soup - USD 12');
+  });
+
+  it('prevents Admin self-deactivation and creates sanitized staff accounts', async () => {
+    const selfDeactivateRes = await request(app)
+      .patch(`/api/employees/${adminId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isActive: false });
+
+    expect(selfDeactivateRes.status).toBe(400);
+    expect(selfDeactivateRes.body.code).toBe('CANNOT_DEACTIVATE_SELF');
+
+    vi.spyOn(EmployeeModel, 'findOne').mockResolvedValueOnce(null);
+    vi.spyOn(EmployeeModel, 'create').mockImplementationOnce((async (doc: unknown) => {
+      return new EmployeeModel(doc as Record<string, unknown>);
+    }) as unknown as typeof EmployeeModel.create);
+
+    const createStaffRes = await request(app)
+      .post('/api/employees')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Maintenance Tech',
+        email: 'tech@signatureinn.com',
+        password: 'Password@123',
+        role: ROLES.DEPARTMENT_STAFF,
+        department: DEPARTMENTS.MAINTENANCE,
+      });
+
+    expect(createStaffRes.status).toBe(201);
+    expect(createStaffRes.body.data.passwordHash).toBeUndefined();
+    expect(createStaffRes.body.data.department).toBe(DEPARTMENTS.MAINTENANCE);
+  });
+
+  it('enforces department scoping on status updates and supports one-click ticket reassignment', async () => {
+    const ticketDoc = new ServiceRequestModel({
+      stayId: new mongoose.Types.ObjectId(),
+      roomNumber: '101',
+      guestName: 'Mr. Winston',
+      department: DEPARTMENTS.RESTAURANT,
+      summaryText: 'Order generated: Chicken Soup for Room No: 101 / Mr. Winston',
+      originalGuestText: 'Can I get a chicken soup?',
+      status: REQUEST_STATUS.PENDING,
+    });
+    vi.spyOn(ticketDoc, 'save').mockResolvedValue(ticketDoc);
+    vi.spyOn(ServiceRequestModel, 'findById').mockResolvedValue(ticketDoc);
+
+    // Housekeeping staff cannot update a Restaurant ticket
+    const deniedUpdate = await request(app)
+      .patch(`/api/requests/${ticketDoc._id}/status`)
+      .set('Authorization', `Bearer ${housekeepingToken}`)
+      .send({ status: REQUEST_STATUS.IN_PROGRESS });
+    expect(deniedUpdate.status).toBe(403);
+    expect(deniedUpdate.body.code).toBe('DEPARTMENT_FORBIDDEN');
+
+    // Restaurant staff can update their own department's ticket
+    const okUpdate = await request(app)
+      .patch(`/api/requests/${ticketDoc._id}/status`)
+      .set('Authorization', `Bearer ${restaurantToken}`)
+      .send({ status: REQUEST_STATUS.IN_PROGRESS });
+    expect(okUpdate.status).toBe(200);
+    expect(okUpdate.body.data.status).toBe(REQUEST_STATUS.IN_PROGRESS);
+
+    // Reception/Admin can reassign a ticket to another department with one click
+    const reassignRes = await request(app)
+      .patch(`/api/requests/${ticketDoc._id}/reassign`)
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ department: DEPARTMENTS.CONCIERGE, priority: 'high' });
+
+    expect(reassignRes.status).toBe(200);
+    expect(reassignRes.body.data.department).toBe(DEPARTMENTS.CONCIERGE);
+    expect(reassignRes.body.data.reassignedFrom).toBe(DEPARTMENTS.RESTAURANT);
+    expect(reassignRes.body.data.status).toBe(REQUEST_STATUS.PENDING);
+  });
+});

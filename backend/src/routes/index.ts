@@ -1,7 +1,16 @@
 import { Router } from 'express';
 import { getDatabaseStatus } from '../config/database';
 import { env } from '../config/env';
+import analyticsRouter from '../modules/analytics/analytics.routes';
 import authRouter from '../modules/auth/auth.routes';
+import departmentsRouter from '../modules/departments/departments.routes';
+import employeesRouter from '../modules/employees/employees.routes';
+import guestSessionsRouter from '../modules/guest-sessions/guestsessions.routes';
+import hotelsRouter from '../modules/hotels/hotels.routes';
+import knowledgeBaseRouter from '../modules/knowledge-base/knowledgebase.routes';
+import qrCodesRouter from '../modules/qr-codes/qrcodes.routes';
+import requestsRouter from '../modules/requests/requests.routes';
+import roomsRouter from '../modules/rooms/rooms.routes';
 import { sendSuccess } from '../utils/apiResponse';
 
 const apiRouter = Router();
@@ -24,13 +33,17 @@ apiRouter.get('/health', (_req, res) => {
 });
 
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/hotels', hotelsRouter);
+apiRouter.use('/departments', departmentsRouter);
+apiRouter.use('/rooms', roomsRouter);
+apiRouter.use('/guest-sessions', guestSessionsRouter);
+apiRouter.use('/qr-codes', qrCodesRouter);
+apiRouter.use('/knowledge-base', knowledgeBaseRouter);
+apiRouter.use('/employees', employeesRouter);
+apiRouter.use('/requests', requestsRouter);
+apiRouter.use('/analytics', analyticsRouter);
 
-// Phase 3–4 domain module routes will mount here:
-// apiRouter.use('/guest-sessions', guestSessionRoutes);
-// apiRouter.use('/qr-codes', qrCodeRoutes);
-// apiRouter.use('/knowledge-base', knowledgeBaseRoutes);
-// apiRouter.use('/employees', employeeRoutes);
-// apiRouter.use('/chat', chatRoutes);
-// apiRouter.use('/requests', requestRoutes);
+// Phase 4 chat & AI routing routes will mount here:
+// apiRouter.use('/chat', chatRouter);
 
 export default apiRouter;
