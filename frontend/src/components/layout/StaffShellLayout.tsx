@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   ClipboardList,
   ConciergeBell,
   LogOut,
+  Menu,
   ShieldCheck,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -31,6 +33,7 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
   const { staffUser, clearStaffAuth } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleLogout = () => {
     clearStaffAuth();
@@ -39,7 +42,7 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
 
   const navItems = [
     ...(staffUser?.role === 'admin'
-      ? [{ to: '/admin', label: 'Admin', icon: ShieldCheck }]
+      ? [{ to: '/admin', label: 'Admin Dashboard', icon: ShieldCheck }]
       : []),
     ...(staffUser?.role === 'admin' || staffUser?.role === 'reception'
       ? [{ to: '/reception', label: 'Reception & QR', icon: ConciergeBell }]
@@ -47,82 +50,175 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
     { to: '/department', label: 'Requests Queue', icon: ClipboardList },
   ];
 
-  return (
-    <div className="min-h-screen bg-[#F9F6F0] text-[#111111] flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-[#E2DACB] bg-white px-4 md:px-8 py-3.5 shadow-sm print:hidden">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-5">
-            <Link to="/" className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
-                <Building2 className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="font-serif text-lg font-bold text-[#111111] leading-tight">
-                  Hotel Signature Inn
-                </div>
-                <div className="text-[11px] font-semibold text-[#9A7018] capitalize">
-                  {staffUser?.name} • {staffUser?.role.replace('_', ' ')}
-                  {isSocketConnected ? ' • Live' : ''}
-                </div>
-              </div>
-            </Link>
+  const renderSidebarContent = () => (
+    <div className="flex flex-col justify-between h-full">
+      {/* Top: Brand & Navigation Links */}
+      <div className="space-y-7">
+        <Link
+          to="/"
+          onClick={() => setMobileMenuOpen(false)}
+          className="flex items-center gap-3 pb-4 border-b border-[#E2DACB]"
+        >
+          <div className="h-11 w-11 shrink-0 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C] shadow-sm">
+            <Building2 className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-serif text-base font-bold text-[#111111] leading-tight truncate">
+              Hotel Signature Inn
+            </div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#9A7018] mt-0.5">
+              Staff Portal
+            </div>
+          </div>
+        </Link>
 
-            <nav className="flex items-center gap-1.5">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = location.pathname.startsWith(item.to);
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={
-                      active
-                        ? 'btn-black !py-2 !px-3.5 !text-xs'
-                        : 'btn-outline !py-2 !px-3.5 !text-xs'
-                    }
-                  >
-                    <Icon className={`h-4 w-4 ${active ? 'text-[#C89B3C]' : 'text-[#111111]'}`} />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+        <div className="space-y-2">
+          <div className="px-2 text-[11px] font-bold uppercase tracking-widest text-neutral-500">
+            Navigation
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {onToggleSound && (
-              <button
-                type="button"
-                onClick={onToggleSound}
-                className={
-                  soundEnabled
-                    ? 'btn-gold !py-2 !px-3 !text-xs'
-                    : 'btn-outline !py-2 !px-3 !text-xs'
-                }
-              >
-                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                {soundEnabled ? 'Sound On' : 'Muted'}
-              </button>
-            )}
+          <nav className="space-y-2">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname.startsWith(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition ${
+                    active
+                      ? 'bg-[#111111] text-white border-2 border-[#111111] shadow-md'
+                      : 'bg-[#F9F6F0] text-[#111111] border-[1.5px] border-[#DFC484] hover:bg-[#FBF5E6] hover:border-[#C89B3C]'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? 'text-[#C89B3C]' : 'text-[#9A7018]'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
 
+      {/* Bottom: Staff Info, Sound Toggle & Sign Out */}
+      <div className="space-y-3 pt-5 border-t border-[#E2DACB]">
+        {staffUser && (
+          <div className="rounded-xl bg-[#F9F6F0] border border-[#E2DACB] px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#111111] truncate">
+                {staffUser.name}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-bold ${
+                  isSocketConnected ? 'text-emerald-700' : 'text-neutral-500'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isSocketConnected ? 'bg-emerald-600' : 'bg-neutral-400'
+                  }`}
+                />
+                {isSocketConnected ? 'Live' : 'Offline'}
+              </span>
+            </div>
+            <div className="text-[11px] font-semibold text-[#9A7018] capitalize mt-0.5">
+              {staffUser.role.replace('_', ' ')}
+              {staffUser.department ? ` • ${staffUser.department}` : ''}
+            </div>
+          </div>
+        )}
+
+        {onToggleSound && (
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className={
+              soundEnabled
+                ? 'btn-gold w-full !py-2.5 !text-xs'
+                : 'btn-outline w-full !py-2.5 !text-xs'
+            }
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            {soundEnabled ? 'Notification Sound: On' : 'Notification Sound: Muted'}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="btn-outline w-full !py-2.5 !text-xs"
+        >
+          <LogOut className="h-4 w-4" />
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F9F6F0] text-[#111111] flex flex-col md:flex-row">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 md:h-screen md:sticky md:top-0 bg-white border-r-2 border-[#E2DACB] p-5 shadow-sm print:hidden">
+        <div className="w-full">{renderSidebarContent()}</div>
+      </aside>
+
+      {/* Mobile Top Bar */}
+      <div className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-white border-b border-[#E2DACB] px-4 py-3 print:hidden">
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
+            <Building2 className="h-4 w-4" />
+          </div>
+          <span className="font-serif text-base font-bold text-[#111111]">
+            Hotel Signature Inn
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="btn-outline !p-2"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Mobile Drawer Sidebar */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex print:hidden">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white border-r-2 border-[#C89B3C] p-5 shadow-2xl">
             <button
               type="button"
-              onClick={handleLogout}
-              className="btn-outline !py-2 !px-3.5 !text-xs"
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute top-4 right-4 btn-outline !p-1.5"
+              aria-label="Close navigation menu"
             >
-              <LogOut className="h-4 w-4" />
-              Sign Out
+              <X className="h-4 w-4" />
             </button>
-          </div>
+            {renderSidebarContent()}
+          </aside>
         </div>
-      </header>
+      )}
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-7">
-        <div className="mb-6 print:hidden">
-          <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#111111]">{title}</h1>
-          <p className="text-sm text-neutral-600 mt-1">{subtitle}</p>
+      {/* Main Page Content */}
+      <main className="flex-1 min-w-0 px-4 sm:px-6 md:px-10 py-7">
+        <div className="max-w-5xl mx-auto">
+          <div className="mb-6 pb-4 border-b border-[#E2DACB] print:hidden">
+            <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#111111]">
+              {title}
+            </h1>
+            <p className="text-sm text-neutral-600 mt-1">{subtitle}</p>
+          </div>
+          {children}
         </div>
-        {children}
       </main>
     </div>
   );
