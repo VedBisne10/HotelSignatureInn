@@ -6,6 +6,7 @@ import { createApp } from '../../src/app';
 import { DEPARTMENTS, REQUEST_STATUS, ROLES } from '../../src/constants';
 import { setOpenAIClientForTesting } from '../../src/modules/ai/llm.service';
 import { ChatMessageModel } from '../../src/modules/chat/chat.model';
+import { GUEST_QUICK_REPLY_CHIPS } from '../../src/modules/chat/chat.service';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
@@ -261,5 +262,41 @@ describe('Phase 4 Separate OpenAI Module, Multi-Language Routing & Completion Ho
     expect(completeRes.body.data.status).toBe(REQUEST_STATUS.COMPLETED);
     expect(completeRes.body.data.completionAiMessage).toBe(mockCompletionMsg);
     expect(createdChatMessages).toHaveLength(1);
+  });
+
+  it('routes both singular and plural housekeeping items (including quick-reply towels) when OpenAI is unavailable', async () => {
+    mockActiveGuestStay();
+    setOpenAIClientForTesting(null);
+
+    vi.spyOn(ServiceRequestModel, 'findOne').mockResolvedValue(null);
+    vi.spyOn(ServiceRequestModel, 'create').mockImplementation((async (doc: unknown) => {
+      return new ServiceRequestModel(doc as Record<string, unknown>);
+    }) as unknown as typeof ServiceRequestModel.create);
+
+    const housekeepingChip = GUEST_QUICK_REPLY_CHIPS.find((c) => c.id === 'housekeeping')!;
+
+    // Plural quick-reply ("towels")
+    const pluralRes = await request(app)
+      .post('/api/chat/message')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({ text: housekeepingChip.prompt });
+
+    expect(pluralRes.status).toBe(201);
+    expect(pluralRes.body.data.serviceRequest.department).toBe(DEPARTMENTS.HOUSEKEEPING);
+    expect(pluralRes.body.data.serviceRequest.isFallbackToReception).toBe(false);
+
+    // Singular ("pillow") and plural ("blankets", "soaps", "shampoos")
+    for (const msg of [
+      'Need one extra pillow please',
+      'Could we get two blankets and extra soaps and shampoos?',
+    ]) {
+      const res = await request(app)
+        .post('/api/chat/message')
+        .set('Authorization', `Bearer ${guestToken}`)
+        .send({ text: msg });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.serviceRequest.department).toBe(DEPARTMENTS.HOUSEKEEPING);
+    }
   });
 });

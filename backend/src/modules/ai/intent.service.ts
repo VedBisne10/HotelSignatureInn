@@ -25,7 +25,11 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
   const text = ctx.guestMessage.toLowerCase();
   const guestLabel = `Mr./Ms. ${ctx.guestLastName}`;
 
-  if (/\b(wifi|wi-fi|password|internet|check-out|checkout|timing|hours|pool|breakfast)\b/.test(text)) {
+  if (
+    /\b(wifi|wi-fi|passwords?|internet|check-out|checkout|timings?|hours?|pool|breakfast)\b/.test(
+      text
+    )
+  ) {
     return {
       replyToGuest: `Here is the latest information for ${ctx.hotelName}:\n${ctx.knowledgeContext}`,
       detectedLanguage: ctx.preferredLanguage || 'en',
@@ -37,7 +41,11 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
     };
   }
 
-  if (/\b(towel|pillow|blanket|clean|housekeeping|soap|shampoo|laundry)\b/.test(text)) {
+  if (
+    /\b(towels?|pillows?|blankets?|clean(?:ing)?|housekeeping|soaps?|shampoos?|toiletries|sheets?|bedsheets?|slippers?|bathrobes?|robes?|laundry)\b/.test(
+      text
+    )
+  ) {
     return {
       replyToGuest: `Certainly! I have forwarded your housekeeping request for Room ${ctx.roomNumber}.`,
       detectedLanguage: ctx.preferredLanguage || 'en',
@@ -49,7 +57,11 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
     };
   }
 
-  if (/\b(soup|sandwich|pizza|chai|coffee|tea|water|food|order|hungry|menu|dinner|lunch)\b/.test(text)) {
+  if (
+    /\b(soups?|sandwich(?:es)?|pizzas?|chais?|coffees?|teas?|waters?|foods?|orders?|hungry|menus?|dinners?|lunch(?:es)?)\b/.test(
+      text
+    )
+  ) {
     return {
       replyToGuest: `Your order has been forwarded to our Restaurant & Room Service team for Room ${ctx.roomNumber}!`,
       detectedLanguage: ctx.preferredLanguage || 'en',
@@ -61,7 +73,11 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
     };
   }
 
-  if (/\b(ac|air condition|leak|plumb|light|tv|broken|repair|maintenance|heater)\b/.test(text)) {
+  if (
+    /\b(ac|air condition(?:er|ing)?|leaks?|leaking|plumb(?:er|ing)?|lights?|tvs?|broken|repairs?|maintenance|heaters?)\b/.test(
+      text
+    )
+  ) {
     return {
       replyToGuest: `I have alerted our Maintenance team to assist you in Room ${ctx.roomNumber} right away.`,
       detectedLanguage: ctx.preferredLanguage || 'en',
@@ -73,7 +89,7 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
     };
   }
 
-  if (/\b(taxi|cab|airport|luggage|baggage|bellboy|wake-up|wakeup)\b/.test(text)) {
+  if (/\b(taxis?|cabs?|airport|luggage|baggage|bellboys?|wake-up|wakeup)\b/.test(text)) {
     return {
       replyToGuest: `I have notified our Concierge desk to assist Room ${ctx.roomNumber}.`,
       detectedLanguage: ctx.preferredLanguage || 'en',
