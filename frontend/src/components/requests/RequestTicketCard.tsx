@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowRightLeft,
   CheckCircle2,
   Clock,
   Globe,
@@ -54,53 +52,19 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
     request.originalGuestText.trim().toLowerCase() !== request.summaryText.trim().toLowerCase();
 
   return (
-    <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-luxury flex flex-col justify-between gap-4 hover:border-champagne-200 transition">
+    <div className="card-surface p-5 flex flex-col justify-between gap-4 border-l-4 border-l-[#C89B3C]">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-lg bg-champagne-50 border border-champagne-200 px-2.5 py-1 text-xs font-bold text-champagne-700">
+            <span className="inline-flex items-center rounded-lg bg-[#111111] px-3 py-1 text-xs font-bold text-[#F5D061]">
               Room {request.roomNumber}
             </span>
             <DepartmentBadge department={request.department} />
             <RequestStatusBadge status={request.status} />
             <PriorityBadge priority={request.priority} />
-            {request.isFallbackToReception && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                <AlertTriangle className="h-3 w-3" />
-                Escalated to Desk
-              </span>
-            )}
           </div>
-          <span className="text-[11px] font-mono text-stone-400">{request.ticketNumber}</span>
-        </div>
-
-        <p className="text-sm font-semibold text-stone-800 leading-relaxed">
-          {request.summaryText}
-        </p>
-
-        {showOriginalText && (
-          <div className="mt-3 rounded-xl bg-ivory-100 border border-stone-200/80 px-3.5 py-2.5 text-xs text-stone-600">
-            <span className="inline-flex items-center gap-1 font-semibold text-stone-700 mr-1.5">
-              <Globe className="h-3.5 w-3.5 text-champagne-600" />
-              Guest ({(request.detectedLanguage || 'en').toUpperCase()}):
-            </span>
-            “{request.originalGuestText}”
-          </div>
-        )}
-
-        {request.completionAiMessage && request.status === 'completed' && (
-          <div className="mt-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80 px-3.5 py-2.5 text-xs text-emerald-800">
-            <span className="font-semibold">AI Confirmation Sent: </span>
-            {request.completionAiMessage}
-          </div>
-        )}
-      </div>
-
-      <div className="border-t border-stone-100 pt-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-xs text-stone-500">
-          <span className="font-medium text-stone-700">{request.guestName}</span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="h-3 w-3" />
+          <span className="text-xs font-semibold text-neutral-500 flex items-center gap-1">
+            <Clock className="h-3.5 w-3.5" />
             {new Date(request.createdAt).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -108,43 +72,59 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
           </span>
         </div>
 
+        <p className="text-base font-bold text-[#111111] leading-snug">
+          {request.summaryText}
+        </p>
+        <p className="text-xs text-neutral-600 mt-1">Guest: {request.guestName}</p>
+
+        {showOriginalText && (
+          <div className="mt-3 rounded-xl bg-[#F9F6F0] border border-[#E2DACB] px-3.5 py-2 text-xs text-neutral-700">
+            <span className="inline-flex items-center gap-1 font-bold text-[#111111] mr-1.5">
+              <Globe className="h-3.5 w-3.5 text-[#C89B3C]" />
+              Original ({(request.detectedLanguage || 'en').toUpperCase()}):
+            </span>
+            “{request.originalGuestText}”
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-[#E2DACB] pt-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {onViewTranscript && (
             <button
               type="button"
               onClick={() => onViewTranscript(request.stayId, request.roomNumber)}
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-ivory-100 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-200/60 transition"
+              className="btn-outline !py-1.5 !px-3 !text-xs"
             >
-              <MessageSquareText className="h-3.5 w-3.5 text-champagne-600" />
-              Chat Log
+              <MessageSquareText className="h-3.5 w-3.5 text-[#C89B3C]" />
+              View Chat
             </button>
           )}
 
           {canReassign && onReassign && request.status !== 'completed' && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-ivory-100 px-2.5 py-1">
-              <ArrowRightLeft className="h-3 w-3 text-stone-500" />
-              <select
-                aria-label="Reassign department"
-                disabled={busy}
-                value={targetDept}
-                onChange={(e) => void handleReassignChange(e.target.value as DepartmentCode)}
-                className="bg-transparent text-xs font-medium text-stone-700 focus:outline-none"
-              >
-                {ALL_DEPARTMENTS.map((dept) => (
-                  <option key={dept.code} value={dept.code} className="bg-white text-stone-800">
-                    Route → {dept.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              aria-label="Move to department"
+              disabled={busy}
+              value={targetDept}
+              onChange={(e) => void handleReassignChange(e.target.value as DepartmentCode)}
+              className="input-field !w-auto !py-1.5 !px-2.5 !text-xs font-semibold"
+            >
+              {ALL_DEPARTMENTS.map((dept) => (
+                <option key={dept.code} value={dept.code}>
+                  Move → {dept.label}
+                </option>
+              ))}
+            </select>
           )}
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2">
           {request.status === 'pending' && (
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleStatusClick('in_progress')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50 transition"
+              className="btn-gold !py-2 !px-3.5 !text-xs"
             >
               <Play className="h-3.5 w-3.5" />
               Start
@@ -156,10 +136,10 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void handleStatusClick('completed')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-espresso-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-espresso-800 disabled:opacity-50 shadow-sm transition"
+              className="btn-black !py-2 !px-4 !text-xs"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-champagne-200" />
-              Complete & Notify Guest
+              <CheckCircle2 className="h-4 w-4 text-[#F5D061]" />
+              Mark Completed
             </button>
           )}
         </div>

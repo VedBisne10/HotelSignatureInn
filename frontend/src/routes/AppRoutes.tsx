@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import {
   Building2,
-  CheckCircle2,
+  ClipboardList,
   ConciergeBell,
   LockKeyhole,
-  MessageSquare,
+  QrCode,
   ShieldCheck,
-  Sparkles,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AdminPortalPage } from '../pages/admin/AdminPortalPage';
@@ -15,8 +15,7 @@ import { StaffLoginPage } from '../pages/auth/StaffLoginPage';
 import { GuestPortalPage } from '../pages/guest/GuestPortalPage';
 import { ReceptionPortalPage } from '../pages/reception/ReceptionPortalPage';
 import { DepartmentDashboardPage } from '../pages/staff/DepartmentDashboardPage';
-import { publicApi } from '../services/api';
-import { ApiSuccessResponse, HealthDiagnostics, StaffUser } from '../types';
+import { StaffUser } from '../types';
 
 const ProtectedStaffRoute: React.FC<{
   allowedRoles: StaffUser['role'][];
@@ -39,15 +38,6 @@ const ProtectedStaffRoute: React.FC<{
 
 const SystemLandingPage: React.FC = () => {
   const { staffUser } = useAuth();
-  const [health, setHealth] = useState<HealthDiagnostics | null>(null);
-  const [healthError, setHealthError] = useState(false);
-
-  useEffect(() => {
-    publicApi
-      .get<ApiSuccessResponse<HealthDiagnostics>>('/health')
-      .then((res) => setHealth(res.data.data))
-      .catch(() => setHealthError(true));
-  }, []);
 
   const staffHomeRoute =
     staffUser?.role === 'admin'
@@ -59,153 +49,130 @@ const SystemLandingPage: React.FC = () => {
       : '/login';
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-ivory-50 via-ivory-100 to-ivory-200/60 text-stone-800 flex flex-col justify-between p-6 md:p-12">
-      <header className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/90 pb-6">
-        <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600 shadow-sm">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-champagne-600">
-              Signature Hospitality Suite
+    <div className="min-h-screen bg-[#F9F6F0] text-[#111111] flex flex-col justify-between">
+      {/* Clean Header */}
+      <header className="bg-white border-b border-[#E2DACB] px-6 py-4">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
+              <Building2 className="h-6 w-6" />
             </div>
-            <h1 className="font-serif text-2xl font-semibold tracking-tight text-stone-900">
-              Hotel Signature Inn
-            </h1>
+            <div>
+              <h1 className="font-serif text-2xl font-bold text-[#111111]">
+                Hotel Signature Inn
+              </h1>
+              <p className="text-xs font-semibold text-[#9A7018]">
+                QR Guest Concierge & Service Portal
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Concierge & Routing Active
-          </span>
-
-          <Link
-            to={staffHomeRoute}
-            className="inline-flex items-center gap-2 rounded-xl bg-espresso-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-espresso-800 shadow-sm transition"
-          >
-            <LockKeyhole className="h-3.5 w-3.5 text-champagne-200" />
-            {staffUser ? `Enter ${staffUser.role.replace('_', ' ')} Suite` : 'Staff Login / Register'}
-          </Link>
+          <div className="flex items-center gap-3">
+            {staffUser ? (
+              <Link to={staffHomeRoute} className="btn-black">
+                Go to My Dashboard →
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="btn-black">
+                  <LockKeyhole className="h-4 w-4 text-[#C89B3C]" />
+                  Staff Sign In
+                </Link>
+                <Link to="/login?mode=register" className="btn-gold">
+                  <UserPlus className="h-4 w-4" />
+                  Create Account
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="max-w-6xl w-full mx-auto my-12 space-y-10">
+      {/* Main Content */}
+      <main className="max-w-6xl w-full mx-auto px-6 py-12 space-y-10">
         <div className="max-w-2xl space-y-3">
-          <span className="inline-block rounded-full border border-champagne-200 bg-champagne-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-champagne-700">
-            QR-Powered Guest Experience
+          <span className="inline-block rounded-full border border-[#DFC484] bg-[#FBF5E6] px-3.5 py-1 text-xs font-bold text-[#9A7018]">
+            Simple • Fast • Multilingual
           </span>
-          <h2 className="font-serif text-3xl md:text-4xl font-semibold text-stone-900 leading-tight">
-            Effortless multilingual guest care, routed silently to every department.
+          <h2 className="font-serif text-3xl md:text-4xl font-bold text-[#111111] leading-tight">
+            Instant Guest Care Without Calling Reception
           </h2>
-          <p className="text-sm text-stone-600 leading-relaxed">
-            Each arriving guest receives a bespoke QR welcome pass for instant in-room dining,
-            housekeeping, maintenance, and concierge service—reducing Front Desk call volume while
-            elevating hospitality speed.
+          <p className="text-base text-neutral-700 leading-relaxed">
+            Check guests in with a unique QR pass, let them chat with the AI Concierge in any
+            language, and deliver requests straight to Housekeeping, Restaurant, Maintenance, or
+            Concierge.
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury flex flex-col justify-between hover:border-champagne-200 transition">
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="card-surface p-6 flex flex-col justify-between gap-5 border-t-4 border-t-[#C89B3C]">
             <div>
-              <div className="h-10 w-10 rounded-xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600 mb-4">
-                <MessageSquare className="h-5 w-5" />
-              </div>
-              <h3 className="font-serif font-semibold text-lg text-stone-900 mb-1.5">
-                Guest QR Concierge
-              </h3>
-              <p className="text-xs text-stone-500 leading-relaxed mb-4">
-                Guests scan their personal stay QR pass, verify Room Number + Last Name, and chat in
-                any language for hotel details or room service.
-              </p>
-            </div>
-            <span className="text-[11px] font-mono font-medium text-champagne-700">
-              /chat/:qrToken
-            </span>
-          </div>
-
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury flex flex-col justify-between hover:border-champagne-200 transition">
-            <div>
-              <div className="h-10 w-10 rounded-xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600 mb-4">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <h3 className="font-serif font-semibold text-lg text-stone-900 mb-1.5">
-                Department Desks
-              </h3>
-              <p className="text-xs text-stone-500 leading-relaxed mb-4">
-                Real-time Socket.IO service queues with gentle chime alerts for Housekeeping,
-                Restaurant, Maintenance, and Concierge teams.
-              </p>
-            </div>
-            <Link
-              to="/department"
-              className="text-xs font-semibold text-espresso-900 hover:text-champagne-700"
-            >
-              Open Department Desk →
-            </Link>
-          </div>
-
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury flex flex-col justify-between hover:border-champagne-200 transition">
-            <div>
-              <div className="h-10 w-10 rounded-xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C] mb-4">
                 <ConciergeBell className="h-5 w-5" />
               </div>
-              <h3 className="font-serif font-semibold text-lg text-stone-900 mb-1.5">
-                Front Desk & QR
+              <h3 className="font-serif text-xl font-bold text-[#111111] mb-2">
+                Reception Desk
               </h3>
-              <p className="text-xs text-stone-500 leading-relaxed mb-4">
-                Multi-guest check-in, printable welcome QR cards, instant check-out revocation, and
-                escalated guest inquiry assistance.
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                Check guests in, print or scan room QR codes on your phone, and check guests out in
+                one click.
               </p>
             </div>
-            <Link
-              to="/reception"
-              className="text-xs font-semibold text-espresso-900 hover:text-champagne-700"
-            >
-              Open Reception Suite →
+            <Link to="/reception" className="btn-outline w-full">
+              Open Reception →
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury flex flex-col justify-between hover:border-champagne-200 transition">
+          <div className="card-surface p-6 flex flex-col justify-between gap-5 border-t-4 border-t-[#111111]">
             <div>
-              <div className="h-10 w-10 rounded-xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600 mb-4">
-                <ShieldCheck className="h-5 w-5" />
+              <div className="h-10 w-10 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C] mb-4">
+                <ClipboardList className="h-5 w-5" />
               </div>
-              <h3 className="font-serif font-semibold text-lg text-stone-900 mb-1.5">
-                Admin Suite
+              <h3 className="font-serif text-xl font-bold text-[#111111] mb-2">
+                Department Queue
               </h3>
-              <p className="text-xs text-stone-500 leading-relaxed mb-4">
-                Property-wide analytics & ticket reassignment, AI Knowledge Base & Dining Menu
-                curation, routing sandbox, and Staff RBAC.
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                View incoming room orders & requests live and click Complete to automatically notify
+                the guest.
               </p>
             </div>
-            <Link
-              to="/admin"
-              className="text-xs font-semibold text-espresso-900 hover:text-champagne-700"
-            >
-              Open Admin Suite →
+            <Link to="/department" className="btn-outline w-full">
+              Open Department Queue →
             </Link>
+          </div>
+
+          <div className="card-surface p-6 flex flex-col justify-between gap-5 border-t-4 border-t-[#C89B3C]">
+            <div>
+              <div className="h-10 w-10 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C] mb-4">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <h3 className="font-serif text-xl font-bold text-[#111111] mb-2">
+                Admin Dashboard
+              </h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                Manage restaurant menu items, hotel Wi-Fi & timings, staff accounts, rooms, and all
+                requests.
+              </p>
+            </div>
+            <Link to="/admin" className="btn-outline w-full">
+              Open Admin Dashboard →
+            </Link>
+          </div>
+        </div>
+
+        <div className="card-surface p-5 flex flex-wrap items-center justify-between gap-4 bg-[#FBF5E6] border-[#DFC484]">
+          <div className="flex items-center gap-3">
+            <QrCode className="h-6 w-6 text-[#9A7018] shrink-0" />
+            <p className="text-sm font-medium text-[#111111]">
+              <strong>Tip for Phone QR Scanning:</strong> Connect your phone to the same Wi-Fi
+              network as your laptop—generated QR codes automatically use your laptop’s Wi-Fi IP!
+            </p>
           </div>
         </div>
       </main>
 
-      <footer className="max-w-6xl w-full mx-auto border-t border-stone-200/90 pt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-stone-500">
-        <div>
-          System Status:{' '}
-          {health ? (
-            <span className="font-semibold text-emerald-700">
-              Online (MongoDB: {health.database} • AI: {health.aiModel})
-            </span>
-          ) : healthError ? (
-            <span className="font-semibold text-amber-700">
-              Backend Offline (run `npm run dev` in backend/)
-            </span>
-          ) : (
-            <span>Checking...</span>
-          )}
-        </div>
-        <div>Hotel Signature Inn • Hospitality Concierge & Operations Platform</div>
+      <footer className="border-t border-[#E2DACB] bg-white px-6 py-4 text-center text-xs text-neutral-600">
+        Hotel Signature Inn — Guest Concierge & Department Routing System
       </footer>
     </div>
   );

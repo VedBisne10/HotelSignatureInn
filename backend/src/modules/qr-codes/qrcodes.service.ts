@@ -1,21 +1,28 @@
 import { AppError } from '../../utils/apiResponse';
-import { generateGuestQRCode } from '../../utils/generateQR';
+import { buildGuestChatUrl, generateGuestQRCode } from '../../utils/generateQR';
 import { generateSecureQrToken } from '../../utils/generateToken';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
-import { QRCodeModel } from './qrcodes.model';
+import { IQRCodeDocument, QRCodeModel } from './qrcodes.model';
 
-export const getQrCodesForStay = async (stayId: string) => {
-  const qrCodes = await QRCodeModel.find({ stayId }).sort({ createdAt: 1 });
-  // Ensure every active QR record has its printable PNG data URL populated
+export const syncQrDocsToCurrentNetworkUrl = async (
+  qrCodes: IQRCodeDocument[]
+): Promise<IQRCodeDocument[]> => {
   for (const qr of qrCodes) {
-    if (!qr.qrDataUrl && qr.status === 'active') {
+    if (qr.status !== 'active') continue;
+    const expectedUrl = buildGuestChatUrl(qr.qrToken);
+    if (!qr.qrDataUrl || qr.guestChatUrl !== expectedUrl) {
       const generated = await generateGuestQRCode(qr.qrToken);
-      qr.qrDataUrl = generated.qrDataUrl;
       qr.guestChatUrl = generated.guestChatUrl;
+      qr.qrDataUrl = generated.qrDataUrl;
       await qr.save();
     }
   }
   return qrCodes;
+};
+
+export const getQrCodesForStay = async (stayId: string) => {
+  const qrCodes = await QRCodeModel.find({ stayId }).sort({ createdAt: 1 });
+  return syncQrDocsToCurrentNetworkUrl(qrCodes);
 };
 
 export const regenerateGuestQrCode = async (qrId: string) => {

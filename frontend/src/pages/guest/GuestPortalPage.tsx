@@ -3,13 +3,10 @@ import { useParams } from 'react-router-dom';
 import {
   Building2,
   ClipboardCheck,
-  Globe2,
-  KeyRound,
   LogOut,
   Send,
   ShieldAlert,
   Sparkles,
-  Wifi,
 } from 'lucide-react';
 import { ChatMessageBubble } from '../../components/chat/ChatMessageBubble';
 import { QuickReplyBar } from '../../components/chat/QuickReplyBar';
@@ -40,13 +37,11 @@ export const GuestPortalPage: React.FC = () => {
   const [qrExpiredMessage, setQrExpiredMessage] = useState<string | null>(null);
   const [hotelName, setHotelName] = useState('Hotel Signature Inn');
 
-  // Verification form state
   const [roomNumber, setRoomNumber] = useState('');
   const [lastName, setLastName] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
-  // Chat & request state
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [quickReplies, setQuickReplies] = useState<QuickReplyChip[]>([]);
@@ -71,17 +66,15 @@ export const GuestPortalPage: React.FC = () => {
   const upsertRequest = useCallback((incoming: ServiceRequest) => {
     setRequests((prev) => {
       const exists = prev.some((r) => r._id === incoming._id);
-      if (exists) {
-        return prev.map((r) => (r._id === incoming._id ? incoming : r));
-      }
-      return [incoming, ...prev];
+      return exists
+        ? prev.map((r) => (r._id === incoming._id ? incoming : r))
+        : [incoming, ...prev];
     });
   }, []);
 
-  // 1. Inspect QR validity on mount
   useEffect(() => {
     if (!qrToken) {
-      setQrExpiredMessage('Missing QR token. Please scan your room QR card again.');
+      setQrExpiredMessage('Missing QR code. Please scan your room QR card again.');
       setQrCheckLoading(false);
       return;
     }
@@ -109,7 +102,6 @@ export const GuestPortalPage: React.FC = () => {
       .finally(() => setQrCheckLoading(false));
   }, [qrToken, guestSession?.qrToken, clearGuestAuth]);
 
-  // 2. Load chat history & active stay requests once verified
   useEffect(() => {
     if (!isAuthenticatedForThisQr) return;
 
@@ -131,7 +123,6 @@ export const GuestPortalPage: React.FC = () => {
       });
   }, [isAuthenticatedForThisQr]);
 
-  // 3. Subscribe to live Socket.IO events
   useEffect(() => {
     if (!socket) return;
 
@@ -141,7 +132,7 @@ export const GuestPortalPage: React.FC = () => {
     const onCheckedOut = () => {
       clearGuestAuth();
       setQrExpiredMessage(
-        'Your stay has been checked out. It was a pleasure hosting you at Hotel Signature Inn!'
+        'Your stay has been checked out. Thank you for staying at Hotel Signature Inn!'
       );
     };
 
@@ -181,7 +172,7 @@ export const GuestPortalPage: React.FC = () => {
       setGuestAuth(res.data.data.token, res.data.data.session);
     } catch (err) {
       setVerifyError(
-        extractErrorMessage(err, 'Verification failed. Please check Room Number and Last Name.')
+        extractErrorMessage(err, 'Please check your Room Number and Last Name.')
       );
     } finally {
       setVerifying(false);
@@ -220,9 +211,9 @@ export const GuestPortalPage: React.FC = () => {
 
   if (qrCheckLoading) {
     return (
-      <div className="min-h-screen bg-ivory-100 text-stone-700 flex items-center justify-center p-6">
-        <div className="text-sm font-medium text-stone-500 animate-pulse">
-          Preparing your Hotel Signature Inn Concierge Suite...
+      <div className="min-h-screen bg-[#F9F6F0] flex items-center justify-center p-6">
+        <div className="text-sm font-semibold text-neutral-700">
+          Loading Hotel Concierge...
         </div>
       </div>
     );
@@ -230,55 +221,51 @@ export const GuestPortalPage: React.FC = () => {
 
   if (qrExpiredMessage) {
     return (
-      <div className="min-h-screen bg-ivory-100 text-stone-800 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-3xl border border-stone-200 bg-white p-8 shadow-luxury-lg text-center space-y-4">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600">
+      <div className="min-h-screen bg-[#F9F6F0] flex items-center justify-center p-6">
+        <div className="card-surface max-w-md w-full p-8 text-center space-y-4">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-[#FBF5E6] border border-[#DFC484] flex items-center justify-center text-[#9A7018]">
             <ShieldAlert className="h-6 w-6" />
           </div>
-          <h1 className="font-serif text-2xl font-semibold text-stone-900">{hotelName}</h1>
-          <p className="text-sm text-stone-600 leading-relaxed">{qrExpiredMessage}</p>
+          <h1 className="font-serif text-2xl font-bold text-[#111111]">{hotelName}</h1>
+          <p className="text-sm text-neutral-600 leading-relaxed">{qrExpiredMessage}</p>
         </div>
       </div>
     );
   }
 
-  // Verification Screen (Room Number + Last Name)
   if (!isAuthenticatedForThisQr || !guestSession) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-ivory-50 via-ivory-100 to-ivory-200/70 text-stone-800 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#F9F6F0] flex items-center justify-center p-4">
         <form
           onSubmit={(e) => void handleVerifySubmit(e)}
-          className="max-w-md w-full rounded-3xl border border-stone-200/90 bg-white p-7 md:p-8 shadow-luxury-lg space-y-5 relative overflow-hidden"
+          className="card-surface max-w-md w-full p-7 md:p-8 space-y-5 border-t-4 border-t-[#C89B3C]"
         >
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-champagne-200 via-champagne-500 to-champagne-200" />
-
-          <div className="flex items-center gap-3.5 pt-1">
-            <div className="h-12 w-12 rounded-2xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
               <Building2 className="h-6 w-6" />
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-champagne-600">
-                Private Guest Concierge
+              <div className="text-xs font-bold uppercase tracking-wider text-[#9A7018]">
+                24/7 Guest Concierge
               </div>
-              <h1 className="font-serif text-xl font-semibold text-stone-900">{hotelName}</h1>
+              <h1 className="font-serif text-xl font-bold text-[#111111]">{hotelName}</h1>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-ivory-100 border border-stone-200/80 p-4 text-xs text-stone-600 leading-relaxed">
-            Warmest welcome. Please confirm your <strong className="text-stone-800">Room Number</strong> and{' '}
-            <strong className="text-stone-800">Registered Last Name</strong> to connect with your
-            personal 24/7 AI Concierge & In-Room Dining service.
-          </div>
+          <p className="text-sm text-neutral-700 leading-relaxed">
+            Enter your <strong>Room Number</strong> and <strong>Last Name</strong> to chat with our
+            AI Concierge or order room service in any language.
+          </p>
 
           {verifyError && (
-            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+            <div className="rounded-xl bg-red-50 border border-red-300 px-3.5 py-2.5 text-xs font-medium text-red-700">
               {verifyError}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-              Room / Suite Number
+            <label className="block text-xs font-bold text-[#111111] mb-1.5">
+              Room Number
             </label>
             <input
               type="text"
@@ -286,13 +273,13 @@ export const GuestPortalPage: React.FC = () => {
               value={roomNumber}
               onChange={(e) => setRoomNumber(e.target.value)}
               placeholder="e.g. 101"
-              className="w-full rounded-xl border border-stone-300 bg-ivory-50 px-3.5 py-2.5 text-sm text-stone-900 focus:border-champagne-500 focus:bg-white focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-              Registered Last Name
+            <label className="block text-xs font-bold text-[#111111] mb-1.5">
+              Last Name
             </label>
             <input
               type="text"
@@ -300,23 +287,13 @@ export const GuestPortalPage: React.FC = () => {
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               placeholder="e.g. Winston"
-              className="w-full rounded-xl border border-stone-300 bg-ivory-50 px-3.5 py-2.5 text-sm text-stone-900 focus:border-champagne-500 focus:bg-white focus:outline-none"
+              className="input-field"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={verifying}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-espresso-900 py-3.5 text-sm font-semibold text-white hover:bg-espresso-800 disabled:opacity-50 shadow-sm transition"
-          >
-            <KeyRound className="h-4 w-4 text-champagne-200" />
-            {verifying ? 'Verifying Your Stay...' : 'Access Guest Concierge'}
+          <button type="submit" disabled={verifying} className="btn-black w-full py-3">
+            {verifying ? 'Entering Chat...' : 'Start Chatting'}
           </button>
-
-          <p className="text-[11px] text-center text-stone-500 flex items-center justify-center gap-1.5 pt-1">
-            <Globe2 className="h-3.5 w-3.5 text-champagne-600" />
-            Converse in English, Español, हिन्दी, Français, العربية, or any language
-          </p>
         </form>
       </div>
     );
@@ -327,34 +304,24 @@ export const GuestPortalPage: React.FC = () => {
   ).length;
 
   return (
-    <div className="h-screen bg-ivory-100 text-stone-800 flex flex-col max-w-3xl mx-auto border-x border-stone-200/90 shadow-luxury">
-      {/* Top Bar */}
-      <header className="border-b border-stone-200 bg-white/95 backdrop-blur px-4 py-3.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600">
+    <div className="h-screen bg-[#F9F6F0] flex flex-col max-w-3xl mx-auto border-x border-[#E2DACB]">
+      {/* Header */}
+      <header className="border-b border-[#E2DACB] bg-white px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
             <Building2 className="h-4 w-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-serif text-base font-semibold text-stone-900">{hotelName}</span>
-              <span className="rounded-md bg-champagne-50 border border-champagne-200 px-2 py-0.5 text-[11px] font-bold text-champagne-700">
+              <span className="font-serif text-base font-bold text-[#111111]">{hotelName}</span>
+              <span className="rounded-md bg-[#111111] px-2 py-0.5 text-xs font-bold text-[#F5D061]">
                 Room {guestSession.roomNumber}
               </span>
             </div>
-            <div className="text-[11px] text-stone-500 flex items-center gap-1.5">
-              <span>
-                {guestSession.firstName} {guestSession.lastName}
-              </span>
-              <span>•</span>
-              <span
-                className={
-                  isConnected
-                    ? 'text-emerald-700 font-medium inline-flex items-center gap-1'
-                    : 'text-stone-400'
-                }
-              >
-                <Wifi className="h-3 w-3" />
-                {isConnected ? 'Concierge Online' : 'Syncing'}
+            <div className="text-xs text-neutral-600">
+              {guestSession.firstName} {guestSession.lastName} •{' '}
+              <span className={isConnected ? 'text-emerald-700 font-semibold' : 'text-neutral-500'}>
+                {isConnected ? 'Online' : 'Connecting...'}
               </span>
             </div>
           </div>
@@ -364,12 +331,12 @@ export const GuestPortalPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowRequestsDrawer((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-ivory-100 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-champagne-500/50 transition"
+            className="btn-outline !py-1.5 !px-3 !text-xs"
           >
-            <ClipboardCheck className="h-3.5 w-3.5 text-champagne-600" />
-            Requests ({requests.length})
+            <ClipboardCheck className="h-4 w-4 text-[#C89B3C]" />
+            My Requests ({requests.length})
             {openRequestsCount > 0 && (
-              <span className="rounded-full bg-espresso-900 px-1.5 py-0.2 text-[10px] font-bold text-white">
+              <span className="rounded-full bg-[#C89B3C] px-1.5 py-0.5 text-[10px] font-bold text-[#111111]">
                 {openRequestsCount}
               </span>
             )}
@@ -377,39 +344,34 @@ export const GuestPortalPage: React.FC = () => {
 
           <button
             type="button"
-            title="Switch Guest"
+            title="Exit"
             onClick={clearGuestAuth}
-            className="rounded-xl border border-stone-200 bg-white p-2 text-stone-500 hover:text-rose-600 hover:border-rose-200 transition"
+            className="btn-outline !p-2"
           >
             <LogOut className="h-4 w-4" />
           </button>
         </div>
       </header>
 
-      {/* Collapsible Live Room Requests Tracker */}
+      {/* Collapsible Requests List */}
       {showRequestsDrawer && (
-        <div className="border-b border-stone-200 bg-ivory-50 px-4 py-3.5 max-h-60 overflow-y-auto space-y-2">
-          <div className="text-xs font-semibold text-stone-700 mb-1">
-            Room {guestSession.roomNumber} — Live Service Requests
+        <div className="border-b border-[#E2DACB] bg-[#FBF5E6] px-4 py-3 max-h-56 overflow-y-auto space-y-2">
+          <div className="text-xs font-bold text-[#111111]">
+            Room {guestSession.roomNumber} Requests
           </div>
           {requests.length === 0 ? (
-            <p className="text-xs text-stone-500 py-2">
-              No active requests yet. Simply send a message below whenever we may assist you.
-            </p>
+            <p className="text-xs text-neutral-600 py-1">No requests yet.</p>
           ) : (
             requests.map((req) => (
               <div
                 key={req._id}
-                className="rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs shadow-sm"
+                className="rounded-xl border border-[#DFC484] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 mb-0.5">
+                  <div className="mb-0.5">
                     <DepartmentBadge department={req.department} />
-                    <span className="font-mono text-[10px] text-stone-400">
-                      {req.ticketNumber}
-                    </span>
                   </div>
-                  <div className="text-stone-800 font-medium truncate">{req.summaryText}</div>
+                  <div className="text-[#111111] font-semibold truncate">{req.summaryText}</div>
                 </div>
                 <RequestStatusBadge status={req.status} />
               </div>
@@ -418,19 +380,19 @@ export const GuestPortalPage: React.FC = () => {
         </div>
       )}
 
-      {/* Messages Stream */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+      {/* Chat Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
-          <div className="rounded-2xl border border-champagne-200/80 bg-white p-6 text-center space-y-2 my-4 shadow-luxury">
-            <div className="mx-auto h-9 w-9 rounded-full bg-champagne-50 border border-champagne-200 flex items-center justify-center text-champagne-600">
-              <Sparkles className="h-4 w-4" />
+          <div className="card-surface p-6 text-center space-y-2 my-4">
+            <div className="mx-auto h-10 w-10 rounded-full bg-[#FBF5E6] border border-[#DFC484] flex items-center justify-center text-[#9A7018]">
+              <Sparkles className="h-5 w-5" />
             </div>
-            <p className="font-serif text-lg font-semibold text-stone-900">
-              Welcome to Room {guestSession.roomNumber}, {guestSession.firstName}
+            <p className="font-serif text-lg font-bold text-[#111111]">
+              Welcome, {guestSession.firstName}!
             </p>
-            <p className="text-xs text-stone-500 leading-relaxed max-w-md mx-auto">
-              Ask about dining menus, Wi-Fi, or hotel amenities—or simply request fresh towels,
-              in-room dining, or assistance in your preferred language.
+            <p className="text-xs text-neutral-600 max-w-md mx-auto leading-relaxed">
+              Ask about our menu, Wi-Fi, or timings—or simply text what you need in Room{' '}
+              {guestSession.roomNumber} (towels, food, cleaning, etc.) in any language.
             </p>
           </div>
         )}
@@ -440,13 +402,13 @@ export const GuestPortalPage: React.FC = () => {
         ))}
 
         {(aiTyping || sending) && (
-          <div className="text-xs text-stone-500 italic pl-11 animate-pulse">
-            Concierge is preparing a response...
+          <div className="text-xs font-medium text-neutral-600 italic pl-11">
+            Concierge is replying...
           </div>
         )}
 
         {chatError && (
-          <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+          <div className="rounded-xl bg-red-50 border border-red-300 px-3.5 py-2.5 text-xs font-medium text-red-700">
             {chatError}
           </div>
         )}
@@ -454,8 +416,8 @@ export const GuestPortalPage: React.FC = () => {
         <div ref={bottomRef} />
       </div>
 
-      {/* Bottom Composer + Quick Replies */}
-      <div className="border-t border-stone-200 bg-white p-3.5 space-y-2.5">
+      {/* Bottom Input & Quick Buttons */}
+      <div className="border-t border-[#E2DACB] bg-white p-3.5 space-y-2.5">
         <QuickReplyBar
           chips={quickReplies}
           disabled={sending}
@@ -474,15 +436,16 @@ export const GuestPortalPage: React.FC = () => {
             maxLength={1000}
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-            placeholder="Write a message or room request in any language..."
-            className="flex-1 rounded-xl border border-stone-300 bg-ivory-50 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-champagne-500 focus:bg-white focus:outline-none"
+            placeholder="Type your message or room request here..."
+            className="input-field flex-1"
           />
           <button
             type="submit"
             disabled={sending || !draftText.trim()}
-            className="inline-flex items-center justify-center rounded-xl bg-espresso-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-espresso-800 disabled:opacity-40 shadow-sm transition"
+            className="btn-gold !px-5 !py-2.5 shrink-0"
           >
-            <Send className="h-4 w-4 text-champagne-200" />
+            <Send className="h-4 w-4" />
+            Send
           </button>
         </form>
       </div>

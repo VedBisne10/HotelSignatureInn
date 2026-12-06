@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
   BookOpen,
+  ClipboardList,
   QrCode,
   Users,
 } from 'lucide-react';
@@ -116,26 +116,26 @@ export const AdminPortalPage: React.FC = () => {
 
   return (
     <StaffShellLayout
-      title="Executive Operations & Admin Suite"
-      subtitle="Oversee live cross-department service delivery, manage guest QR check-ins, curate the AI Knowledge Base & Dining Menu, and administer staff RBAC."
+      title="Admin Dashboard"
+      subtitle="Manage all room requests, guest check-ins & QR codes, restaurant menu, and staff accounts."
       isSocketConnected={isConnected}
       soundEnabled={soundEnabled}
       onToggleSound={() => setSoundEnabled((v) => !v)}
     >
       {error && (
-        <div className="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-700">
+        <div className="mb-5 rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">
           {error}
         </div>
       )}
 
-      {/* Primary Admin Tabs */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-sm mb-6">
+      {/* Clear 4-Tab Bar */}
+      <div className="flex flex-wrap items-center gap-2.5 mb-6">
         {(
           [
-            { id: 'monitor', label: 'Live Monitor & Analytics', icon: Activity },
-            { id: 'stays', label: 'Check-In & Guest QRs', icon: QrCode },
-            { id: 'knowledge', label: 'Hotel Guide & Dining Menu', icon: BookOpen },
-            { id: 'staff_rooms', label: 'Staff RBAC & Suites', icon: Users },
+            { id: 'monitor', label: 'All Requests', icon: ClipboardList },
+            { id: 'stays', label: 'Check-In & QR Codes', icon: QrCode },
+            { id: 'knowledge', label: 'Hotel Info & Menu', icon: BookOpen },
+            { id: 'staff_rooms', label: 'Staff & Rooms', icon: Users },
           ] as { id: AdminTab; label: string; icon: React.ElementType }[]
         ).map((item) => {
           const Icon = item.icon;
@@ -145,13 +145,9 @@ export const AdminPortalPage: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                active
-                  ? 'bg-espresso-900 text-white shadow-sm'
-                  : 'text-stone-600 hover:bg-ivory-100 hover:text-stone-900'
-              }`}
+              className={active ? 'btn-black' : 'btn-outline'}
             >
-              <Icon className={`h-4 w-4 ${active ? 'text-champagne-200' : 'text-champagne-600'}`} />
+              <Icon className={`h-4 w-4 ${active ? 'text-[#C89B3C]' : 'text-[#111111]'}`} />
               {item.label}
             </button>
           );
@@ -161,49 +157,43 @@ export const AdminPortalPage: React.FC = () => {
       {tab === 'monitor' && (
         <div className="space-y-6">
           {overview && (
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-luxury">
-                <div className="text-xs font-medium text-stone-500">In-House Stays</div>
-                <div className="font-serif text-3xl font-semibold text-champagne-600 mt-1">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="card-surface p-5 border-t-4 border-t-[#C89B3C]">
+                <div className="text-xs font-bold text-neutral-600">Checked-In Rooms</div>
+                <div className="font-serif text-3xl font-bold text-[#111111] mt-1">
                   {overview.activeStaysCount}
                 </div>
               </div>
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-luxury">
-                <div className="text-xs font-medium text-stone-500">Pending Requests</div>
-                <div className="font-serif text-3xl font-semibold text-amber-700 mt-1">
+              <div className="card-surface p-5 border-t-4 border-t-[#111111]">
+                <div className="text-xs font-bold text-neutral-600">Pending Requests</div>
+                <div className="font-serif text-3xl font-bold text-[#9A7018] mt-1">
                   {overview.requestsByStatus.pending}
                 </div>
               </div>
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-luxury">
-                <div className="text-xs font-medium text-stone-500">In Progress</div>
-                <div className="font-serif text-3xl font-semibold text-sky-700 mt-1">
+              <div className="card-surface p-5 border-t-4 border-t-[#C89B3C]">
+                <div className="text-xs font-bold text-neutral-600">In Progress</div>
+                <div className="font-serif text-3xl font-bold text-[#111111] mt-1">
                   {overview.requestsByStatus.in_progress}
                 </div>
               </div>
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-luxury">
-                <div className="text-xs font-medium text-stone-500">Completed</div>
-                <div className="font-serif text-3xl font-semibold text-emerald-700 mt-1">
+              <div className="card-surface p-5 border-t-4 border-t-[#111111]">
+                <div className="text-xs font-bold text-neutral-600">Completed</div>
+                <div className="font-serif text-3xl font-bold text-emerald-700 mt-1">
                   {overview.requestsByStatus.completed}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-luxury">
-                <div className="text-xs font-medium text-stone-500">Desk Escalations</div>
-                <div className="font-serif text-3xl font-semibold text-rose-700 mt-1">
-                  {overview.receptionFallbackOpenCount}
                 </div>
               </div>
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-serif text-lg font-semibold text-stone-900">
-              All-Department Live Service Stream
+            <h2 className="font-serif text-xl font-bold text-[#111111]">
+              Live Service Requests
             </h2>
             <select
               aria-label="Filter department"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 shadow-sm focus:border-champagne-500 focus:outline-none"
+              className="input-field !w-auto font-semibold"
             >
               <option value="all">All Departments</option>
               {ALL_DEPARTMENTS.map((d) => (
@@ -215,8 +205,8 @@ export const AdminPortalPage: React.FC = () => {
           </div>
 
           {requests.length === 0 ? (
-            <div className="rounded-3xl border border-stone-200/90 bg-white p-12 text-center shadow-luxury text-xs text-stone-500">
-              No service requests recorded yet.
+            <div className="card-surface p-12 text-center text-sm text-neutral-600">
+              No service requests yet.
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">

@@ -23,9 +23,9 @@ export const QuickReplyBar: React.FC<QuickReplyBarProps> = ({
           type="button"
           disabled={disabled}
           onClick={() => onSelect(chip.prompt)}
-          className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-champagne-200 bg-champagne-50/80 px-3.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-champagne-100 hover:border-champagne-500/50 disabled:opacity-50 transition"
+          className="shrink-0 inline-flex items-center gap-1.5 rounded-full border-2 border-[#DFC484] bg-[#FBF5E6] px-3.5 py-1.5 text-xs font-bold text-[#111111] hover:bg-[#C89B3C] disabled:opacity-50 transition"
         >
-          <Sparkles className="h-3 w-3 text-champagne-600" />
+          <Sparkles className="h-3.5 w-3.5 text-[#9A7018]" />
           {chip.label}
         </button>
       ))}

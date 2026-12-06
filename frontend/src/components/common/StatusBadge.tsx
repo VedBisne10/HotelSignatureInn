@@ -3,11 +3,11 @@ import { DepartmentCode, RequestPriority, RequestStatus } from '../../types';
 
 export const RequestStatusBadge: React.FC<{ status: RequestStatus }> = ({ status }) => {
   const styles: Record<RequestStatus, string> = {
-    pending: 'bg-amber-50 text-amber-800 border-amber-200/90',
-    in_progress: 'bg-sky-50 text-sky-800 border-sky-200/90',
-    completed: 'bg-emerald-50 text-emerald-800 border-emerald-200/90',
-    reassigned: 'bg-purple-50 text-purple-800 border-purple-200/90',
-    cancelled: 'bg-stone-100 text-stone-500 border-stone-200',
+    pending: 'bg-[#FBF5E6] text-[#8A6212] border-[#DFC484]',
+    in_progress: 'bg-neutral-900 text-[#F5D061] border-neutral-900',
+    completed: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+    reassigned: 'bg-amber-100 text-amber-900 border-amber-300',
+    cancelled: 'bg-neutral-200 text-neutral-700 border-neutral-300',
   };
 
   const labels: Record<RequestStatus, string> = {
@@ -20,7 +20,7 @@ export const RequestStatusBadge: React.FC<{ status: RequestStatus }> = ({ status
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[status]}`}
+      className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-bold ${styles[status]}`}
     >
       {labels[status]}
     </span>
@@ -28,14 +28,6 @@ export const RequestStatusBadge: React.FC<{ status: RequestStatus }> = ({ status
 };
 
 export const DepartmentBadge: React.FC<{ department: DepartmentCode }> = ({ department }) => {
-  const styles: Record<DepartmentCode, string> = {
-    housekeeping: 'bg-teal-50/90 text-teal-800 border-teal-200/80',
-    restaurant: 'bg-orange-50/90 text-orange-800 border-orange-200/80',
-    maintenance: 'bg-indigo-50/90 text-indigo-800 border-indigo-200/80',
-    concierge: 'bg-rose-50/90 text-rose-800 border-rose-200/80',
-    reception: 'bg-champagne-50 text-champagne-700 border-champagne-200',
-  };
-
   const labels: Record<DepartmentCode, string> = {
     housekeeping: 'Housekeeping',
     restaurant: 'Restaurant',
@@ -45,9 +37,7 @@ export const DepartmentBadge: React.FC<{ department: DepartmentCode }> = ({ depa
   };
 
   return (
-    <span
-      className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium ${styles[department]}`}
-    >
+    <span className="inline-flex items-center rounded-md border border-[#DFC484] bg-[#FBF5E6] px-2.5 py-0.5 text-xs font-bold text-[#111111]">
       {labels[department]}
     </span>
   );
@@ -56,15 +46,8 @@ export const DepartmentBadge: React.FC<{ department: DepartmentCode }> = ({ depa
 export const PriorityBadge: React.FC<{ priority: RequestPriority }> = ({ priority }) => {
   if (priority === 'normal' || priority === 'low') return null;
 
-  const style =
-    priority === 'urgent'
-      ? 'bg-rose-100 text-rose-800 border-rose-300'
-      : 'bg-amber-100 text-amber-900 border-amber-300';
-
   return (
-    <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${style}`}
-    >
+    <span className="inline-flex items-center rounded-md border border-red-300 bg-red-100 px-2 py-0.5 text-[11px] font-bold uppercase text-red-800">
       {priority}
     </span>
   );

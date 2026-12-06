@@ -15,7 +15,7 @@ import {
 } from '../../types';
 import { playNewRequestChime } from '../../utils/soundAlert';
 
-type QueueTab = 'active' | 'pending' | 'in_progress' | 'completed';
+type QueueTab = 'active' | 'completed';
 
 export const DepartmentDashboardPage: React.FC = () => {
   const { staffToken, staffUser } = useAuth();
@@ -86,7 +86,7 @@ export const DepartmentDashboardPage: React.FC = () => {
         playNewRequestChime();
       }
       setLiveBanner(
-        `New ${incoming.department} request for Room ${incoming.roomNumber}: ${incoming.summaryText}`
+        `New request for Room ${incoming.roomNumber}: ${incoming.summaryText}`
       );
       setTimeout(() => setLiveBanner(null), 6000);
     };
@@ -130,59 +130,53 @@ export const DepartmentDashboardPage: React.FC = () => {
     }
   };
 
-  const filteredRequests = requests.filter((r) => {
-    if (tab === 'active') return r.status === 'pending' || r.status === 'in_progress';
-    return r.status === tab;
-  });
+  const filteredRequests = requests.filter((r) =>
+    tab === 'active'
+      ? r.status === 'pending' || r.status === 'in_progress'
+      : r.status === 'completed'
+  );
 
   const deptTitle = staffUser?.department
-    ? `${staffUser.department.charAt(0).toUpperCase() + staffUser.department.slice(1)} Service Desk`
-    : 'Department Service Queues';
+    ? `${staffUser.department.charAt(0).toUpperCase() + staffUser.department.slice(1)} Requests`
+    : 'Department Requests';
 
   return (
     <StaffShellLayout
       title={deptTitle}
-      subtitle="Live guest requests routed by the AI Concierge — completing a request automatically sends a polite message in the guest's preferred language."
+      subtitle="Click Start when working on a room request, and Mark Completed when delivered."
       isSocketConnected={isConnected}
       soundEnabled={soundEnabled}
       onToggleSound={() => setSoundEnabled((v) => !v)}
     >
       {liveBanner && (
-        <div className="mb-5 rounded-2xl border border-champagne-200 bg-champagne-50 px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-stone-800 shadow-sm">
-          <BellRing className="h-4 w-4 text-champagne-600 shrink-0 animate-bounce" />
+        <div className="mb-5 rounded-2xl border-2 border-[#C89B3C] bg-[#FBF5E6] px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-[#111111]">
+          <BellRing className="h-5 w-5 text-[#9A7018] shrink-0" />
           <span>{liveBanner}</span>
         </div>
       )}
 
       {error && (
-        <div className="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-700">
+        <div className="mb-5 rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">
           {error}
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-sm">
-          {(
-            [
-              { id: 'active', label: 'Active Queue' },
-              { id: 'pending', label: 'Pending' },
-              { id: 'in_progress', label: 'In Progress' },
-              { id: 'completed', label: 'Completed' },
-            ] as { id: QueueTab; label: string }[]
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
-                tab === t.id
-                  ? 'bg-espresso-900 text-white shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('active')}
+            className={tab === 'active' ? 'btn-black' : 'btn-outline'}
+          >
+            Pending & Active
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('completed')}
+            className={tab === 'completed' ? 'btn-black' : 'btn-outline'}
+          >
+            Completed
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -191,7 +185,7 @@ export const DepartmentDashboardPage: React.FC = () => {
               aria-label="Filter by department"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 shadow-sm focus:border-champagne-500 focus:outline-none"
+              className="input-field !w-auto font-semibold"
             >
               <option value="all">All Departments</option>
               {ALL_DEPARTMENTS.map((d) => (
@@ -205,21 +199,21 @@ export const DepartmentDashboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void loadRequests()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50 shadow-sm"
+            className="btn-outline"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-champagne-600" />
+            <RefreshCw className="h-4 w-4 text-[#C89B3C]" />
             Refresh
           </button>
         </div>
       </div>
 
       {loading ? (
-        <p className="text-sm text-stone-500 py-14 text-center">Loading service queue...</p>
+        <p className="text-sm text-neutral-600 py-14 text-center">Loading requests...</p>
       ) : filteredRequests.length === 0 ? (
-        <div className="rounded-3xl border border-stone-200/90 bg-white p-14 text-center shadow-luxury">
-          <p className="font-serif text-lg font-semibold text-stone-800">All Caught Up</p>
-          <p className="text-xs text-stone-500 mt-1">
-            Incoming guest requests will appear here automatically with a gentle chime.
+        <div className="card-surface p-12 text-center">
+          <p className="font-serif text-xl font-bold text-[#111111]">No Requests Right Now</p>
+          <p className="text-sm text-neutral-600 mt-1">
+            New guest requests will appear here automatically.
           </p>
         </div>
       ) : (

@@ -12,7 +12,24 @@ export const AUTH_EVENTS = {
   GUEST_EXPIRED: 'hsi:guest-session-expired',
 } as const;
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const resolveApiBaseUrl = (): string => {
+  const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  if (!configured) {
+    return '/api';
+  }
+  // Never trap mobile phones on `localhost` when VITE_API_BASE_URL points to localhost
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    (configured.includes('localhost') || configured.includes('127.0.0.1'))
+  ) {
+    return '/api';
+  }
+  return configured;
+};
+
+const baseURL = resolveApiBaseUrl();
 
 export const staffApi = axios.create({
   baseURL,

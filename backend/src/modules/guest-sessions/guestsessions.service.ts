@@ -5,6 +5,7 @@ import { AppError } from '../../utils/apiResponse';
 import { generateGuestQRCode } from '../../utils/generateQR';
 import { generateSecureQrToken } from '../../utils/generateToken';
 import { QRCodeModel } from '../qr-codes/qrcodes.model';
+import { syncQrDocsToCurrentNetworkUrl } from '../qr-codes/qrcodes.service';
 import { RoomModel } from '../rooms/rooms.model';
 import { GuestSessionModel } from './guestsessions.model';
 import { CheckInInput, GuestMemberInput } from './guestsessions.validation';
@@ -98,7 +99,9 @@ export const listStays = async (filters: { status?: 'active' | 'checked_out'; ro
   const stays = await GuestSessionModel.find(query).sort({ checkInAt: -1 }).limit(100);
   const stayIds = stays.map((s) => s._id);
 
-  const qrCodes = await QRCodeModel.find({ stayId: { $in: stayIds } });
+  const qrCodes = await syncQrDocsToCurrentNetworkUrl(
+    await QRCodeModel.find({ stayId: { $in: stayIds } })
+  );
   const qrByStay = new Map<string, typeof qrCodes>();
   for (const qr of qrCodes) {
     const key = String(qr.stayId);
@@ -118,7 +121,9 @@ export const getStayById = async (stayId: string) => {
   if (!stay) {
     throw new AppError('Stay session not found.', 404, 'STAY_NOT_FOUND');
   }
-  const qrCodes = await QRCodeModel.find({ stayId: stay._id });
+  const qrCodes = await syncQrDocsToCurrentNetworkUrl(
+    await QRCodeModel.find({ stayId: stay._id })
+  );
   return { stay, qrCodes };
 };
 

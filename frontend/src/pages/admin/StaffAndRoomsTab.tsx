@@ -102,22 +102,19 @@ export const StaffAndRoomsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-700">
+        <div className="rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">
           {error}
         </div>
       )}
 
-      {/* Staff Management */}
       <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={(e) => void handleCreateStaff(e)}
-          className="lg:col-span-5 rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury space-y-3.5 h-fit"
+          className="lg:col-span-5 card-surface p-6 space-y-3.5 h-fit border-t-4 border-t-[#C89B3C]"
         >
-          <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
-            <UserPlus className="h-4 w-4 text-champagne-600" />
-            <h3 className="font-serif text-base font-semibold text-stone-900">
-              Add Staff Member (RBAC)
-            </h3>
+          <div className="flex items-center gap-2 border-b border-[#E2DACB] pb-3">
+            <UserPlus className="h-5 w-5 text-[#C89B3C]" />
+            <h3 className="font-serif text-lg font-bold text-[#111111]">Add Staff Account</h3>
           </div>
 
           <input
@@ -126,24 +123,24 @@ export const StaffAndRoomsTab: React.FC = () => {
             placeholder="Full Name *"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-stone-300 bg-ivory-50 px-3.5 py-2 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+            className="input-field"
           />
           <input
             type="email"
             required
-            placeholder="Staff Email *"
+            placeholder="Email Address *"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-stone-300 bg-ivory-50 px-3.5 py-2 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+            className="input-field"
           />
           <input
             type="password"
             required
             minLength={8}
-            placeholder="Initial Password (min 8 chars) *"
+            placeholder="Password (min 8 chars) *"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl border border-stone-300 bg-ivory-50 px-3.5 py-2 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+            className="input-field"
           />
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -152,18 +149,18 @@ export const StaffAndRoomsTab: React.FC = () => {
               onChange={(e) =>
                 setRole(e.target.value as 'admin' | 'reception' | 'department_staff')
               }
-              className="rounded-xl border border-stone-300 bg-ivory-50 px-3 py-2 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+              className="input-field"
             >
               <option value="department_staff">Department Staff</option>
               <option value="reception">Reception</option>
-              <option value="admin">Administrator</option>
+              <option value="admin">Admin</option>
             </select>
 
             {role === 'department_staff' && (
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value as DepartmentCode)}
-                className="rounded-xl border border-stone-300 bg-ivory-50 px-3 py-2 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+                className="input-field"
               >
                 {ALL_DEPARTMENTS.map((d) => (
                   <option key={d.code} value={d.code}>
@@ -174,19 +171,16 @@ export const StaffAndRoomsTab: React.FC = () => {
             )}
           </div>
 
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-espresso-900 py-2.5 text-xs font-semibold text-white hover:bg-espresso-800 shadow-sm"
-          >
-            Create Staff Account
+          <button type="submit" className="btn-gold w-full py-3">
+            Add Staff Member
           </button>
         </form>
 
-        <div className="lg:col-span-7 rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury space-y-3">
-          <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
-            <Users className="h-4 w-4 text-champagne-600" />
-            <h3 className="font-serif text-base font-semibold text-stone-900">
-              Hotel Staff Directory ({staffList.length})
+        <div className="lg:col-span-7 card-surface p-6 space-y-3 border-t-4 border-t-[#111111]">
+          <div className="flex items-center gap-2 border-b border-[#E2DACB] pb-3">
+            <Users className="h-5 w-5 text-[#C89B3C]" />
+            <h3 className="font-serif text-lg font-bold text-[#111111]">
+              Staff Accounts ({staffList.length})
             </h3>
           </div>
 
@@ -194,27 +188,27 @@ export const StaffAndRoomsTab: React.FC = () => {
             {staffList.map((s) => (
               <div
                 key={s.id}
-                className="rounded-xl border border-stone-200/90 bg-ivory-50/70 p-3.5 flex items-center justify-between gap-3"
+                className="rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-3.5 flex items-center justify-between gap-3"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-stone-900">{s.name}</span>
-                    <span className="rounded bg-stone-200/70 px-2 py-0.5 text-[10px] font-semibold uppercase text-stone-700">
+                    <span className="text-sm font-bold text-[#111111]">{s.name}</span>
+                    <span className="rounded bg-[#111111] px-2 py-0.5 text-[10px] font-bold uppercase text-[#F5D061]">
                       {s.role.replace('_', ' ')}
                     </span>
                     {s.department && <DepartmentBadge department={s.department} />}
                   </div>
-                  <div className="text-[11px] text-stone-500 mt-0.5">{s.email}</div>
+                  <div className="text-xs text-neutral-600 mt-0.5">{s.email}</div>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void handleToggleStaffActive(s)}
-                  className={`rounded-lg border px-3 py-1 text-[11px] font-semibold ${
+                  className={
                     s.isActive !== false
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-rose-200 bg-rose-50 text-rose-700'
-                  }`}
+                      ? 'btn-outline !py-1.5 !px-3 !text-xs'
+                      : 'btn-danger !py-1.5 !px-3 !text-xs'
+                  }
                 >
                   {s.isActive !== false ? 'Active' : 'Disabled'}
                 </button>
@@ -225,12 +219,12 @@ export const StaffAndRoomsTab: React.FC = () => {
       </div>
 
       {/* Rooms Inventory */}
-      <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-luxury space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3.5">
+      <div className="card-surface p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DACB] pb-3.5">
           <div className="flex items-center gap-2">
-            <DoorClosed className="h-4 w-4 text-champagne-600" />
-            <h3 className="font-serif text-base font-semibold text-stone-900">
-              Rooms & Suites Inventory ({rooms.length})
+            <DoorClosed className="h-5 w-5 text-[#C89B3C]" />
+            <h3 className="font-serif text-lg font-bold text-[#111111]">
+              Hotel Rooms ({rooms.length})
             </h3>
           </div>
 
@@ -241,7 +235,7 @@ export const StaffAndRoomsTab: React.FC = () => {
               placeholder="Room # (e.g. 204)"
               value={roomNumber}
               onChange={(e) => setRoomNumber(e.target.value)}
-              className="w-32 rounded-lg border border-stone-300 bg-ivory-50 px-2.5 py-1.5 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+              className="input-field !w-36 !py-1.5"
             />
             <input
               type="number"
@@ -250,24 +244,21 @@ export const StaffAndRoomsTab: React.FC = () => {
               placeholder="Floor"
               value={floor}
               onChange={(e) => setFloor(Number(e.target.value))}
-              className="w-20 rounded-lg border border-stone-300 bg-ivory-50 px-2.5 py-1.5 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+              className="input-field !w-20 !py-1.5"
             />
             <select
               value={roomType}
               onChange={(e) =>
                 setRoomType(e.target.value as 'standard' | 'deluxe' | 'suite' | 'executive')
               }
-              className="rounded-lg border border-stone-300 bg-ivory-50 px-2.5 py-1.5 text-xs text-stone-800 focus:border-champagne-500 focus:bg-white focus:outline-none"
+              className="input-field !w-auto !py-1.5"
             >
               <option value="standard">Standard</option>
               <option value="deluxe">Deluxe</option>
               <option value="executive">Executive</option>
               <option value="suite">Suite</option>
             </select>
-            <button
-              type="submit"
-              className="rounded-lg bg-espresso-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-espresso-800 shadow-sm"
-            >
+            <button type="submit" className="btn-black !py-1.5 !px-4 !text-xs">
               + Add Room
             </button>
           </form>
@@ -277,19 +268,17 @@ export const StaffAndRoomsTab: React.FC = () => {
           {rooms.map((room) => (
             <div
               key={room._id}
-              className="rounded-xl border border-stone-200 bg-ivory-50/80 p-3.5 text-center"
+              className="rounded-xl border border-[#E2DACB] bg-[#F9F6F0] p-3.5 text-center"
             >
-              <div className="text-sm font-bold text-stone-900">Room {room.roomNumber}</div>
-              <div className="text-[10px] font-medium uppercase tracking-wider text-stone-500 mt-0.5">
+              <div className="text-sm font-bold text-[#111111]">Room {room.roomNumber}</div>
+              <div className="text-[11px] font-medium capitalize text-neutral-600">
                 {room.roomType}
               </div>
               <span
-                className={`mt-2 inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                className={`mt-2 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                   room.status === 'occupied'
-                    ? 'bg-champagne-50 text-champagne-700 border-champagne-200'
-                    : room.status === 'available'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                    ? 'bg-[#111111] text-[#F5D061]'
+                    : 'bg-emerald-100 text-emerald-900'
                 }`}
               >
                 {room.status}

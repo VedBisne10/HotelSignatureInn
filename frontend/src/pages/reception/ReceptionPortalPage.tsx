@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, QrCode } from 'lucide-react';
+import { ConciergeBell, QrCode } from 'lucide-react';
 import { CheckInAndStaysPanel } from '../../components/forms/CheckInAndStaysPanel';
 import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
@@ -112,45 +112,37 @@ export const ReceptionPortalPage: React.FC = () => {
 
   return (
     <StaffShellLayout
-      title="Front Desk & Guest Reception"
-      subtitle="Welcome arriving guests, issue bespoke per-guest QR passes, and assist with escalated Front Desk requests."
+      title="Reception Desk"
+      subtitle="Check guests in to generate QR codes, or manage Reception requests."
       isSocketConnected={isConnected}
       soundEnabled={soundEnabled}
       onToggleSound={() => setSoundEnabled((v) => !v)}
     >
       {error && (
-        <div className="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-700">
+        <div className="mb-5 rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">
           {error}
         </div>
       )}
 
-      <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-sm mb-6">
+      <div className="flex flex-wrap items-center gap-2.5 mb-6">
         <button
           type="button"
           onClick={() => setActiveTab('stays')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 font-semibold transition ${
-            activeTab === 'stays'
-              ? 'bg-espresso-900 text-white shadow-sm'
-              : 'text-stone-600 hover:text-stone-900'
-          }`}
+          className={activeTab === 'stays' ? 'btn-black' : 'btn-outline'}
         >
-          <QrCode className="h-4 w-4 text-champagne-500" />
-          Check-In & Guest QR Passes
+          <QrCode className="h-4 w-4 text-[#C89B3C]" />
+          Check-In & Guest QR Codes
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('desk_queue')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 font-semibold transition ${
-            activeTab === 'desk_queue'
-              ? 'bg-espresso-900 text-white shadow-sm'
-              : 'text-stone-600 hover:text-stone-900'
-          }`}
+          className={activeTab === 'desk_queue' ? 'btn-black' : 'btn-outline'}
         >
-          <AlertTriangle className="h-4 w-4 text-champagne-500" />
-          Front Desk & Escalations
+          <ConciergeBell className="h-4 w-4 text-[#C89B3C]" />
+          Reception Requests
           {openReceptionCount > 0 && (
-            <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+            <span className="rounded-full bg-[#C89B3C] px-2 py-0.5 text-xs font-bold text-[#111111]">
               {openReceptionCount}
             </span>
           )}
@@ -160,12 +152,12 @@ export const ReceptionPortalPage: React.FC = () => {
       {activeTab === 'stays' ? (
         <CheckInAndStaysPanel refreshTrigger={stayRefreshTick} />
       ) : deskRequests.length === 0 ? (
-        <div className="rounded-3xl border border-stone-200/90 bg-white p-14 text-center shadow-luxury">
-          <p className="font-serif text-lg font-semibold text-stone-800">
-            Front Desk Queue Clear
+        <div className="card-surface p-12 text-center">
+          <p className="font-serif text-xl font-bold text-[#111111]">
+            No Reception Requests
           </p>
-          <p className="text-xs text-stone-500 mt-1">
-            Any guest inquiry requiring personal Reception attention will appear here immediately.
+          <p className="text-sm text-neutral-600 mt-1">
+            Any general or escalated guest requests will appear here.
           </p>
         </div>
       ) : (
