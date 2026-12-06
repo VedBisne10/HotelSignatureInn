@@ -2,9 +2,14 @@ import cors from 'cors';
 import express, { Application } from 'express';
 import helmet from 'helmet';
 import { corsOptions } from './config/cors';
+import { registerGuestSessionValidator } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimiter';
+import { validateActiveGuestSession } from './modules/auth/auth.service';
 import apiRouter from './routes';
+
+// Register live checkout / QR revocation check for all Guest JWT requests
+registerGuestSessionValidator(validateActiveGuestSession);
 
 export const createApp = (): Application => {
   const app = express();

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDatabaseStatus } from '../config/database';
 import { env } from '../config/env';
+import authRouter from '../modules/auth/auth.routes';
 import { sendSuccess } from '../utils/apiResponse';
 
 const apiRouter = Router();
@@ -22,9 +23,10 @@ apiRouter.get('/health', (_req, res) => {
   );
 });
 
-// Phase 2–4 domain module routes will mount here:
-// apiRouter.use('/auth', authRoutes);
-// apiRouter.use('/stays', stayRoutes);
+apiRouter.use('/auth', authRouter);
+
+// Phase 3–4 domain module routes will mount here:
+// apiRouter.use('/guest-sessions', guestSessionRoutes);
 // apiRouter.use('/qr-codes', qrCodeRoutes);
 // apiRouter.use('/knowledge-base', knowledgeBaseRoutes);
 // apiRouter.use('/employees', employeeRoutes);
