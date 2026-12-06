@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+import { Socket } from 'socket.io-client';
+import { createRealtimeSocket } from '../services/socket';
+
+export const SOCKET_EVENTS = {
+  CONNECTED_ACK: 'connection:ack',
+  CHAT_NEW_MESSAGE: 'chat:new_message',
+  CHAT_AI_TYPING: 'chat:ai_typing',
+  REQUEST_CREATED: 'request:created',
+  REQUEST_STATUS_UPDATED: 'request:status_updated',
+  REQUEST_REASSIGNED: 'request:reassigned',
+  REQUEST_COMPLETED: 'request:completed',
+  STAY_CHECKED_OUT: 'stay:checked_out',
+} as const;
+
+export const useRealtimeSocket = (token: string | null) => {
+  const [isConnected, setIsConnected] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+  const [socketInstance, setSocketInstance] = useState<Socket | null>(null);
+
+  useEffect(() => {
+    if (!token) {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      setSocketInstance(null);
+      setIsConnected(false);
+      return;
+    }
+
+    const socket = createRealtimeSocket(token);
+    socketRef.current = socket;
+    setSocketInstance(socket);
+
+    const onConnect = () => setIsConnected(true);
+    const onDisconnect = () => setIsConnected(false);
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [token]);
+
+  return { socket: socketInstance, isConnected };
+};

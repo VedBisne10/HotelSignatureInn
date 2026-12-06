@@ -55,6 +55,60 @@ describe('Phase 2 Auth, QR Verification, Checkout Revocation & RBAC', () => {
     expect(badRes.body.code).toBe('INVALID_CREDENTIALS');
   });
 
+  it('registers new staff accounts into MongoDB via POST /api/auth/staff/register and blocks duplicates', async () => {
+    vi.spyOn(EmployeeModel, 'findOne').mockResolvedValueOnce(null);
+    const createSpy = vi
+      .spyOn(EmployeeModel, 'create')
+      .mockImplementationOnce((async (doc: unknown) => {
+        return new EmployeeModel(doc as Record<string, unknown>);
+      }) as unknown as typeof EmployeeModel.create);
+
+    const registerRes = await request(app).post('/api/auth/staff/register').send({
+      name: 'Priya Sharma',
+      email: 'priya@signatureinn.com',
+      password: 'Password@123',
+      role: ROLES.DEPARTMENT_STAFF,
+      department: DEPARTMENTS.HOUSEKEEPING,
+    });
+
+    expect(registerRes.status).toBe(201);
+    expect(createSpy).toHaveBeenCalledOnce();
+    expect(registerRes.body.data.token).toBeDefined();
+    expect(registerRes.body.data.user.email).toBe('priya@signatureinn.com');
+    expect(registerRes.body.data.user.department).toBe(DEPARTMENTS.HOUSEKEEPING);
+    expect(registerRes.body.data.user.passwordHash).toBeUndefined();
+
+    // Missing department for department_staff returns 400
+    const missingDeptRes = await request(app).post('/api/auth/staff/register').send({
+      name: 'Missing Dept',
+      email: 'missing@signatureinn.com',
+      password: 'Password@123',
+      role: ROLES.DEPARTMENT_STAFF,
+    });
+    expect(missingDeptRes.status).toBe(400);
+
+    // Duplicate email returns 409
+    vi.spyOn(EmployeeModel, 'findOne').mockResolvedValueOnce(
+      new EmployeeModel({
+        name: 'Priya Sharma',
+        email: 'priya@signatureinn.com',
+        passwordHash: 'hashed',
+        role: ROLES.DEPARTMENT_STAFF,
+        department: DEPARTMENTS.HOUSEKEEPING,
+      })
+    );
+
+    const dupRes = await request(app).post('/api/auth/staff/register').send({
+      name: 'Priya Sharma',
+      email: 'priya@signatureinn.com',
+      password: 'Password@123',
+      role: ROLES.DEPARTMENT_STAFF,
+      department: DEPARTMENTS.HOUSEKEEPING,
+    });
+    expect(dupRes.status).toBe(409);
+    expect(dupRes.body.code).toBe('DUPLICATE_EMAIL');
+  });
+
   it('verifies Guest QR + Room Number + Last Name and revokes access immediately upon checkout', async () => {
     const stayId = new mongoose.Types.ObjectId();
     const johnId = new mongoose.Types.ObjectId();

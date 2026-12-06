@@ -6,15 +6,24 @@ import {
   getMeController,
   inspectGuestQrController,
   staffLoginController,
+  staffRegisterController,
   verifyGuestQrController,
 } from './auth.controller';
 import {
   guestVerifyBodySchema,
   qrTokenParamsSchema,
   staffLoginBodySchema,
+  staffRegisterBodySchema,
 } from './auth.validation';
 
 const authRouter = Router();
+
+authRouter.post(
+  '/staff/register',
+  authRateLimiter,
+  validateRequest({ body: staffRegisterBodySchema }),
+  staffRegisterController
+);
 
 authRouter.post(
   '/staff/login',

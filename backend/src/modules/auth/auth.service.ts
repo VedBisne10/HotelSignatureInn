@@ -1,20 +1,122 @@
+import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { env } from '../../config/env';
+import { DEPARTMENTS, DepartmentCode, ROLES } from '../../constants';
 import { AuthJwtPayload, GuestJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
 import { signGuestToken, signStaffToken } from '../../utils/generateToken';
-import { EmployeeModel } from '../employees/employees.model';
+import { EmployeeModel, hashStaffPassword } from '../employees/employees.model';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
 import { QRCodeModel } from '../qr-codes/qrcodes.model';
-import { GuestVerifyInput, StaffLoginInput } from './auth.validation';
+import {
+  GuestVerifyInput,
+  StaffLoginInput,
+  StaffRegisterInput,
+} from './auth.validation';
 
 const ensureDatabaseReady = (): void => {
-  if (!env.isMongoConfigured && !env.isTest) {
+  if (env.isTest) {
+    return;
+  }
+  if (!env.isMongoConfigured) {
     throw new AppError(
-      'Database connection is not configured yet. Please set MONGODB_URI in backend/.env.',
+      'Database connection is not configured yet. Please set MONGODB_URI in backend/.env and restart the server.',
       503,
       'DATABASE_UNCONFIGURED'
     );
   }
+  if (mongoose.connection.readyState !== 1) {
+    throw new AppError(
+      'MongoDB Atlas is currently disconnected. Please verify your MONGODB_URI and Atlas IP Network Access settings.',
+      503,
+      'DATABASE_DISCONNECTED'
+    );
+  }
+};
+
+const verifyRegistrationInviteCode = (providedCode?: string): boolean => {
+  const expectedHash = crypto
+    .createHash('sha256')
+    .update(env.STAFF_REGISTRATION_CODE.trim())
+    .digest();
+  const actualHash = crypto
+    .createHash('sha256')
+    .update((providedCode || '').trim())
+    .digest();
+  return crypto.timingSafeEqual(expectedHash, actualHash);
+};
+
+export const registerStaff = async (input: StaffRegisterInput) => {
+  ensureDatabaseReady();
+
+  if (env.hasStaffRegistrationCode) {
+    if (!input.registrationCode || !verifyRegistrationInviteCode(input.registrationCode)) {
+      throw new AppError(
+        'Invalid or missing staff registration invite code.',
+        403,
+        'INVALID_REGISTRATION_CODE'
+      );
+    }
+  } else if (env.isProduction && input.role === ROLES.ADMIN) {
+    const existingAdminCount = await EmployeeModel.countDocuments({ role: ROLES.ADMIN });
+    if (existingAdminCount > 0) {
+      throw new AppError(
+        'Administrator self-registration in production requires STAFF_REGISTRATION_CODE or creation by an existing Admin.',
+        403,
+        'REGISTRATION_CODE_REQUIRED'
+      );
+    }
+  }
+
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const existing = await EmployeeModel.findOne({ email: normalizedEmail });
+  if (existing) {
+    throw new AppError(
+      'An account with this email already exists. Please sign in instead.',
+      409,
+      'DUPLICATE_EMAIL'
+    );
+  }
+
+  const resolvedDepartment: DepartmentCode | undefined =
+    input.role === ROLES.DEPARTMENT_STAFF
+      ? (input.department as DepartmentCode)
+      : input.role === ROLES.RECEPTION
+      ? DEPARTMENTS.RECEPTION
+      : undefined;
+
+  const passwordHash = await hashStaffPassword(input.password);
+
+  const created = await EmployeeModel.create({
+    name: input.name.trim(),
+    email: normalizedEmail,
+    passwordHash,
+    role: input.role,
+    department: resolvedDepartment,
+    phone: input.phone?.trim() || undefined,
+    isActive: true,
+    lastLoginAt: new Date(),
+  });
+
+  const staffId = String(created._id);
+  const token = signStaffToken({
+    sub: staffId,
+    email: created.email,
+    name: created.name,
+    role: created.role,
+    department: created.department,
+  });
+
+  return {
+    token,
+    user: {
+      id: staffId,
+      name: created.name,
+      email: created.email,
+      role: created.role,
+      department: created.department,
+    },
+  };
 };
 
 export const loginStaff = async ({ email, password }: StaffLoginInput) => {

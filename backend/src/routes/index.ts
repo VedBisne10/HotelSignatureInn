@@ -28,6 +28,7 @@ apiRouter.get('/health', (_req, res) => {
       database: getDatabaseStatus(),
       aiModuleConfigured: env.isOpenAIConfigured,
       aiModel: env.OPENAI_MODEL,
+      staffRegistrationRequiresCode: env.hasStaffRegistrationCode,
       timestamp: new Date().toISOString(),
     },
     'Hotel Signature Inn API is healthy'

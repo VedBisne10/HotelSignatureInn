@@ -4,8 +4,14 @@ import {
   getAuthenticatedProfile,
   inspectGuestQrToken,
   loginStaff,
+  registerStaff,
   verifyGuestQrAccess,
 } from './auth.service';
+
+export const staffRegisterController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await registerStaff(req.body);
+  return sendSuccess(res, result, 'Staff account created in MongoDB successfully', 201);
+});
 
 export const staffLoginController = asyncHandler(async (req: Request, res: Response) => {
   const result = await loginStaff(req.body);

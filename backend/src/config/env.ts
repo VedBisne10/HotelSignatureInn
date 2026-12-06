@@ -16,6 +16,7 @@ const envSchema = z.object({
     .default('dev-hotel-signature-inn-jwt-secret-change-in-prod-2026'),
   JWT_STAFF_EXPIRES_IN: z.string().default('12h'),
   JWT_GUEST_EXPIRES_IN: z.string().default('7d'),
+  STAFF_REGISTRATION_CODE: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
@@ -36,4 +37,5 @@ export const env = {
   isTest: parsed.data.NODE_ENV === 'test',
   isMongoConfigured: parsed.data.MONGODB_URI.trim().length > 0,
   isOpenAIConfigured: parsed.data.OPENAI_API_KEY.trim().length > 0,
+  hasStaffRegistrationCode: parsed.data.STAFF_REGISTRATION_CODE.trim().length > 0,
 };

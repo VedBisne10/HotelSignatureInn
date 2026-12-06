@@ -7,6 +7,14 @@ export type DepartmentCode =
   | 'concierge'
   | 'reception';
 
+export const ALL_DEPARTMENTS: { code: DepartmentCode; label: string }[] = [
+  { code: 'housekeeping', label: 'Housekeeping' },
+  { code: 'restaurant', label: 'Restaurant & Room Service' },
+  { code: 'maintenance', label: 'Maintenance' },
+  { code: 'concierge', label: 'Concierge' },
+  { code: 'reception', label: 'Reception / Front Desk' },
+];
+
 export type RequestStatus =
   | 'pending'
   | 'in_progress'
@@ -14,12 +22,27 @@ export type RequestStatus =
   | 'reassigned'
   | 'cancelled';
 
+export type RequestPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+export type KnowledgeCategory =
+  | 'general'
+  | 'amenities'
+  | 'policies'
+  | 'wifi'
+  | 'timings'
+  | 'restaurant_menu'
+  | 'concierge_faq';
+
 export interface StaffUser {
   id: string;
   name: string;
   email: string;
   role: Exclude<UserRole, 'guest'>;
   department?: DepartmentCode;
+  phone?: string;
+  isActive?: boolean;
+  lastLoginAt?: string;
+  createdAt?: string;
 }
 
 export interface GuestSessionInfo {
@@ -30,33 +53,141 @@ export interface GuestSessionInfo {
   firstName: string;
   lastName: string;
   preferredLanguage?: string;
+  expectedCheckOutAt?: string;
+}
+
+export interface QuickReplyChip {
+  id: string;
+  label: string;
+  prompt: string;
 }
 
 export interface ChatMessage {
-  id: string;
+  _id: string;
   stayId: string;
-  guestId?: string;
+  guestMemberId?: string;
+  guestName?: string;
   sender: 'guest' | 'ai' | 'system';
   text: string;
   detectedLanguage?: string;
+  intent?: 'info_query' | 'service_request' | 'unclear_or_escalation';
+  linkedRequestId?: string;
   createdAt: string;
 }
 
 export interface ServiceRequest {
-  id: string;
+  _id: string;
   ticketNumber: string;
   stayId: string;
+  guestMemberId?: string;
   roomNumber: string;
   guestName: string;
   department: DepartmentCode;
   summaryText: string;
   originalGuestText: string;
   detectedLanguage?: string;
+  isFallbackToReception: boolean;
   status: RequestStatus;
-  priority: 'low' | 'normal' | 'high' | 'urgent';
+  priority: RequestPriority;
+  reassignedFrom?: DepartmentCode;
+  completionAiMessage?: string;
   completedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface QRCodeRecord {
+  _id: string;
+  qrToken: string;
+  stayId: string;
+  guestMemberId: string;
+  roomNumber: string;
+  guestFirstName: string;
+  guestLastName: string;
+  guestChatUrl: string;
+  qrDataUrl?: string;
+  status: 'active' | 'revoked' | 'expired';
+  expiresAt: string;
+  revokedAt?: string;
+}
+
+export interface StayGuestMember {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  phone?: string;
+  isPrimary: boolean;
+  qrToken: string;
+  preferredLanguage: string;
+  isActive: boolean;
+  lastVerifiedAt?: string;
+}
+
+export interface GuestStayRecord {
+  _id: string;
+  roomNumber: string;
+  status: 'active' | 'checked_out';
+  checkInAt: string;
+  expectedCheckOutAt: string;
+  actualCheckOutAt?: string;
+  guests: StayGuestMember[];
+  specialNotes?: string;
+  qrCodes?: QRCodeRecord[];
+}
+
+export interface KnowledgeItem {
+  _id: string;
+  category: KnowledgeCategory;
+  title: string;
+  content: string;
+  price?: number;
+  currency?: string;
+  isAvailable: boolean;
+  tags: string[];
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface RoomRecord {
+  _id: string;
+  roomNumber: string;
+  floor: number;
+  roomType: 'standard' | 'deluxe' | 'suite' | 'executive';
+  capacity: number;
+  status: 'available' | 'occupied' | 'maintenance';
+  notes?: string;
+  isActive: boolean;
+}
+
+export interface OperationsOverview {
+  activeStaysCount: number;
+  rooms: {
+    available: number;
+    occupied: number;
+    maintenance: number;
+  };
+  requestsByStatus: {
+    pending: number;
+    in_progress: number;
+    completed: number;
+  };
+  openRequestsByDepartment: Record<string, number>;
+  receptionFallbackOpenCount: number;
+}
+
+export interface AiRoutingPreviewResult {
+  replyToGuest: string;
+  detectedLanguage: string;
+  intent: 'info_query' | 'service_request' | 'unclear_or_escalation';
+  confidence: number;
+  routing: {
+    shouldCreateTicket: boolean;
+    department: DepartmentCode | null;
+    isFallbackToReception: boolean;
+    priority: RequestPriority;
+    formattedRequest: string | null;
+  };
 }
 
 export interface ApiSuccessResponse<T> {
@@ -73,5 +204,6 @@ export interface HealthDiagnostics {
   database: 'connected' | 'connecting' | 'disconnected' | 'unconfigured';
   aiModuleConfigured: boolean;
   aiModel: string;
+  staffRegistrationRequiresCode?: boolean;
   timestamp: string;
 }
