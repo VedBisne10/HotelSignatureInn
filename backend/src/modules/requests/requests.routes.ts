@@ -4,13 +4,16 @@ import { authenticateGuest, authenticateStaff } from '../../middleware/authentic
 import { authorizeRoles } from '../../middleware/authorize';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
+  clearRequestsController,
   createManualRequestController,
+  deleteRequestController,
   listGuestOwnRequestsController,
   listStaffRequestsController,
   reassignRequestController,
   updateRequestStatusController,
 } from './requests.controller';
 import {
+  clearRequestsQuerySchema,
   createManualRequestBodySchema,
   listRequestsQuerySchema,
   reassignRequestBodySchema,
@@ -36,6 +39,23 @@ requestsRouter.post(
   authorizeRoles(ROLES.ADMIN, ROLES.RECEPTION),
   validateRequest({ body: createManualRequestBodySchema }),
   createManualRequestController
+);
+
+// Bulk clear must mount prior to /:requestId
+requestsRouter.delete(
+  '/clear',
+  authenticateStaff,
+  authorizeRoles(ROLES.ADMIN),
+  validateRequest({ query: clearRequestsQuerySchema }),
+  clearRequestsController
+);
+
+requestsRouter.delete(
+  '/:requestId',
+  authenticateStaff,
+  authorizeRoles(ROLES.ADMIN),
+  validateRequest({ params: requestIdParamsSchema }),
+  deleteRequestController
 );
 
 requestsRouter.patch(

@@ -136,19 +136,27 @@ export const GuestPortalPage: React.FC = () => {
       );
     };
 
+    const onChatCleared = () => setMessages([]);
+    const onReqDeleted = (payload: { requestId: string }) =>
+      setRequests((prev) => prev.filter((r) => r._id !== payload.requestId));
+
     socket.on(SOCKET_EVENTS.CHAT_NEW_MESSAGE, onNewMessage);
     socket.on(SOCKET_EVENTS.CHAT_AI_TYPING, onTyping);
+    socket.on(SOCKET_EVENTS.CHAT_CLEARED, onChatCleared);
     socket.on(SOCKET_EVENTS.REQUEST_CREATED, onReqChange);
     socket.on(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, onReqChange);
     socket.on(SOCKET_EVENTS.REQUEST_COMPLETED, onReqChange);
+    socket.on(SOCKET_EVENTS.REQUEST_DELETED, onReqDeleted);
     socket.on(SOCKET_EVENTS.STAY_CHECKED_OUT, onCheckedOut);
 
     return () => {
       socket.off(SOCKET_EVENTS.CHAT_NEW_MESSAGE, onNewMessage);
       socket.off(SOCKET_EVENTS.CHAT_AI_TYPING, onTyping);
+      socket.off(SOCKET_EVENTS.CHAT_CLEARED, onChatCleared);
       socket.off(SOCKET_EVENTS.REQUEST_CREATED, onReqChange);
       socket.off(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, onReqChange);
       socket.off(SOCKET_EVENTS.REQUEST_COMPLETED, onReqChange);
+      socket.off(SOCKET_EVENTS.REQUEST_DELETED, onReqDeleted);
       socket.off(SOCKET_EVENTS.STAY_CHECKED_OUT, onCheckedOut);
     };
   }, [socket, appendUniqueMessage, upsertRequest, clearGuestAuth]);

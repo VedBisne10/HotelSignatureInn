@@ -5,6 +5,7 @@ import {
   Globe,
   MessageSquareText,
   Play,
+  Trash2,
 } from 'lucide-react';
 import { ALL_DEPARTMENTS, DepartmentCode, RequestStatus, ServiceRequest } from '../../types';
 import { DepartmentBadge, PriorityBadge, RequestStatusBadge } from '../common/StatusBadge';
@@ -15,6 +16,7 @@ interface RequestTicketCardProps {
   canReassign?: boolean;
   onReassign?: (requestId: string, targetDepartment: DepartmentCode) => Promise<void>;
   onViewTranscript?: (stayId: string, roomNumber: string) => void;
+  onDelete?: (requestId: string) => Promise<void>;
 }
 
 export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
@@ -23,6 +25,7 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
   canReassign = false,
   onReassign,
   onViewTranscript,
+  onDelete,
 }) => {
   const [busy, setBusy] = useState(false);
   const [targetDept, setTargetDept] = useState<DepartmentCode>(request.department);
@@ -42,6 +45,16 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
     setBusy(true);
     try {
       await onReassign(request._id, newDept);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteClick = async () => {
+    if (!onDelete) return;
+    setBusy(true);
+    try {
+      await onDelete(request._id);
     } finally {
       setBusy(false);
     }
@@ -115,6 +128,19 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
                 </option>
               ))}
             </select>
+          )}
+
+          {onDelete && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleDeleteClick()}
+              title="Delete from list"
+              className="btn-danger !py-1.5 !px-3 !text-xs"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
+            </button>
           )}
         </div>
 

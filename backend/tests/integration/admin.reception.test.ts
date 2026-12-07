@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { DEPARTMENTS, REQUEST_STATUS, ROLES } from '../../src/constants';
+import { ChatMessageModel } from '../../src/modules/chat/chat.model';
 import { EmployeeModel } from '../../src/modules/employees/employees.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
@@ -236,5 +237,59 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     expect(reassignRes.body.data.department).toBe(DEPARTMENTS.CONCIERGE);
     expect(reassignRes.body.data.reassignedFrom).toBe(DEPARTMENTS.RESTAURANT);
     expect(reassignRes.body.data.status).toBe(REQUEST_STATUS.PENDING);
+  });
+
+  it('allows only Admin to delete individual requests, bulk-clear requests, and clear room chat transcripts', async () => {
+    const stayId = new mongoose.Types.ObjectId();
+    const ticketDoc = new ServiceRequestModel({
+      stayId,
+      roomNumber: '101',
+      guestName: 'Mr. Winston',
+      department: DEPARTMENTS.HOUSEKEEPING,
+      summaryText: 'Request generated: Extra towels for Room No: 101 / Mr. Winston',
+      originalGuestText: 'Need extra towels',
+      status: REQUEST_STATUS.COMPLETED,
+    });
+
+    // Reception cannot delete chat transcripts or requests (Admin-only)
+    const forbiddenChatDel = await request(app)
+      .delete(`/api/chat/stay/${stayId}`)
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(forbiddenChatDel.status).toBe(403);
+
+    const forbiddenReqDel = await request(app)
+      .delete(`/api/requests/${ticketDoc._id}`)
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(forbiddenReqDel.status).toBe(403);
+
+    // Admin can delete a room's chat transcript
+    vi.spyOn(ChatMessageModel, 'deleteMany').mockResolvedValueOnce({
+      acknowledged: true,
+      deletedCount: 6,
+    });
+    const adminChatDel = await request(app)
+      .delete(`/api/chat/stay/${stayId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminChatDel.status).toBe(200);
+    expect(adminChatDel.body.data.deletedCount).toBe(6);
+
+    // Admin can delete a single request card
+    vi.spyOn(ServiceRequestModel, 'findByIdAndDelete').mockResolvedValueOnce(ticketDoc);
+    const adminSingleDel = await request(app)
+      .delete(`/api/requests/${ticketDoc._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminSingleDel.status).toBe(200);
+    expect(adminSingleDel.body.data.requestId).toBe(String(ticketDoc._id));
+
+    // Admin can bulk-clear requests
+    vi.spyOn(ServiceRequestModel, 'deleteMany').mockResolvedValueOnce({
+      acknowledged: true,
+      deletedCount: 4,
+    });
+    const adminBulkClear = await request(app)
+      .delete('/api/requests/clear?scope=all')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminBulkClear.status).toBe(200);
+    expect(adminBulkClear.body.data.deletedCount).toBe(4);
   });
 });

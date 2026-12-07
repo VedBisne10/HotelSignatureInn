@@ -42,6 +42,11 @@ export const requestIdParamsSchema = z.object({
   requestId: z.string().trim().min(1),
 });
 
+export const clearRequestsQuerySchema = z.object({
+  scope: z.enum(['completed', 'all']).optional().default('completed'),
+  department: z.enum(DEPARTMENT_LIST as [string, ...string[]]).optional(),
+});
+
 export type CreateManualRequestInput = z.infer<typeof createManualRequestBodySchema>;
 export type UpdateRequestStatusInput = z.infer<typeof updateRequestStatusBodySchema>;
 export type ReassignRequestInput = z.infer<typeof reassignRequestBodySchema>;

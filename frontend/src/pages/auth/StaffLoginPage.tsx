@@ -12,15 +12,6 @@ import {
   StaffUser,
 } from '../../types';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Admin', email: 'admin@signatureinn.com' },
-  { label: 'Reception', email: 'reception@signatureinn.com' },
-  { label: 'Housekeeping', email: 'housekeeping@signatureinn.com' },
-  { label: 'Restaurant', email: 'restaurant@signatureinn.com' },
-  { label: 'Maintenance', email: 'maintenance@signatureinn.com' },
-  { label: 'Concierge', email: 'concierge@signatureinn.com' },
-];
-
 export const StaffLoginPage: React.FC = () => {
   const { setStaffAuth } = useAuth();
   const navigate = useNavigate();
@@ -114,8 +105,8 @@ export const StaffLoginPage: React.FC = () => {
           role === 'department_staff'
             ? department
             : role === 'reception'
-            ? 'reception'
-            : undefined,
+              ? 'reception'
+              : undefined,
         phone: phone.trim() || undefined,
         registrationCode: registrationCode.trim() || undefined,
       });
@@ -179,11 +170,10 @@ export const StaffLoginPage: React.FC = () => {
                 setMode('login');
                 setError(null);
               }}
-              className={`rounded-lg py-2.5 text-xs font-bold transition ${
-                mode === 'login'
-                  ? 'bg-[#111111] text-white shadow'
-                  : 'bg-transparent text-[#111111] hover:bg-[#F9F6F0]'
-              }`}
+              className={`rounded-lg py-2.5 text-xs font-bold transition ${mode === 'login'
+                ? 'bg-[#111111] text-white shadow'
+                : 'bg-transparent text-[#111111] hover:bg-[#F9F6F0]'
+                }`}
             >
               Sign In
             </button>
@@ -193,11 +183,10 @@ export const StaffLoginPage: React.FC = () => {
                 setMode('register');
                 setError(null);
               }}
-              className={`rounded-lg py-2.5 text-xs font-bold transition ${
-                mode === 'register'
-                  ? 'bg-[#C89B3C] text-[#111111] shadow'
-                  : 'bg-transparent text-[#111111] hover:bg-[#F9F6F0]'
-              }`}
+              className={`rounded-lg py-2.5 text-xs font-bold transition ${mode === 'register'
+                ? 'bg-[#C89B3C] text-[#111111] shadow'
+                : 'bg-transparent text-[#111111] hover:bg-[#F9F6F0]'
+                }`}
             >
               Create Account
             </button>
@@ -245,27 +234,6 @@ export const StaffLoginPage: React.FC = () => {
                   {loading ? 'Signing In...' : 'Sign In'}
                 </button>
               </form>
-
-              <div className="border-t border-[#E2DACB] pt-4">
-                <div className="text-xs text-neutral-600 mb-2">
-                  Quick demo logins (password: <strong>Signature@123</strong>):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {DEMO_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      onClick={() => {
-                        setEmail(acc.email);
-                        setPassword('Signature@123');
-                      }}
-                      className="rounded-lg border border-[#CFC6B4] bg-white px-2.5 py-1 text-xs font-semibold text-[#111111] hover:bg-[#FBF5E6] hover:border-[#C89B3C]"
-                    >
-                      {acc.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </>
           ) : (
             <form onSubmit={(e) => void handleRegister(e)} className="space-y-3.5">

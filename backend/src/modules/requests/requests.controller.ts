@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
+import { DepartmentCode } from '../../constants';
 import { AppError, asyncHandler, sendSuccess } from '../../utils/apiResponse';
 import {
+  clearServiceRequests,
   createManualServiceRequest,
+  deleteSingleServiceRequest,
   listServiceRequestsForStaff,
   listStayRequestsForGuest,
   reassignServiceRequest,
@@ -64,4 +67,20 @@ export const reassignRequestController = asyncHandler(async (req: Request, res: 
     req.staff
   );
   return sendSuccess(res, reassigned, 'Service request reassigned to target department');
+});
+
+export const deleteRequestController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await deleteSingleServiceRequest(String(req.params.requestId));
+  return sendSuccess(res, result, 'Service request deleted');
+});
+
+export const clearRequestsController = asyncHandler(async (req: Request, res: Response) => {
+  const scope = req.query.scope === 'all' ? 'all' : 'completed';
+  const department =
+    typeof req.query.department === 'string'
+      ? (req.query.department as DepartmentCode)
+      : undefined;
+
+  const result = await clearServiceRequests({ scope, department });
+  return sendSuccess(res, result, 'Service requests cleared');
 });

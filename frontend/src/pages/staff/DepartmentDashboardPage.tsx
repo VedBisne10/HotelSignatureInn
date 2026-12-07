@@ -91,18 +91,30 @@ export const DepartmentDashboardPage: React.FC = () => {
       setTimeout(() => setLiveBanner(null), 6000);
     };
 
+    const onDeleted = (payload: { requestId: string }) => {
+      setRequests((prev) => prev.filter((r) => r._id !== payload.requestId));
+    };
+
+    const onCleared = () => {
+      void loadRequests();
+    };
+
     socket.on(SOCKET_EVENTS.REQUEST_CREATED, onCreated);
     socket.on(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, upsert);
     socket.on(SOCKET_EVENTS.REQUEST_COMPLETED, upsert);
     socket.on(SOCKET_EVENTS.REQUEST_REASSIGNED, upsert);
+    socket.on(SOCKET_EVENTS.REQUEST_DELETED, onDeleted);
+    socket.on(SOCKET_EVENTS.REQUESTS_CLEARED, onCleared);
 
     return () => {
       socket.off(SOCKET_EVENTS.REQUEST_CREATED, onCreated);
       socket.off(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, upsert);
       socket.off(SOCKET_EVENTS.REQUEST_COMPLETED, upsert);
       socket.off(SOCKET_EVENTS.REQUEST_REASSIGNED, upsert);
+      socket.off(SOCKET_EVENTS.REQUEST_DELETED, onDeleted);
+      socket.off(SOCKET_EVENTS.REQUESTS_CLEARED, onCleared);
     };
-  }, [socket, soundEnabled, staffUser?.role, staffUser?.department]);
+  }, [socket, soundEnabled, staffUser?.role, staffUser?.department, loadRequests]);
 
   const handleUpdateStatus = async (requestId: string, status: RequestStatus) => {
     try {
@@ -228,6 +240,15 @@ export const DepartmentDashboardPage: React.FC = () => {
               onViewTranscript={
                 canManageAllDepts
                   ? (stayId, roomNumber) => setTranscriptModal({ stayId, roomNumber })
+                  : undefined
+              }
+              onDelete={
+                staffUser?.role === 'admin'
+                  ? async (requestId) => {
+                      if (!window.confirm('Delete this chat request?')) return;
+                      await staffApi.delete(`/requests/${requestId}`);
+                      setRequests((prev) => prev.filter((r) => r._id !== requestId));
+                    }
                   : undefined
               }
             />

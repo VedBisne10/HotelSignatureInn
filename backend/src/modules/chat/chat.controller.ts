@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AppError, asyncHandler, sendSuccess } from '../../utils/apiResponse';
 import {
+  clearStayChatTranscript,
   getGuestChatState,
   getStayTranscriptForStaff,
   sendGuestChatMessage,
@@ -30,5 +31,12 @@ export const getStayTranscriptController = asyncHandler(
   async (req: Request, res: Response) => {
     const transcript = await getStayTranscriptForStaff(String(req.params.stayId));
     return sendSuccess(res, transcript, 'Stay chat transcript retrieved');
+  }
+);
+
+export const clearStayTranscriptController = asyncHandler(
+  async (req: Request, res: Response) => {
+    const result = await clearStayChatTranscript(String(req.params.stayId));
+    return sendSuccess(res, result, 'Room chat history cleared');
   }
 );

@@ -5,6 +5,7 @@ import { authorizeRoles } from '../../middleware/authorize';
 import { aiChatRateLimiter } from '../../middleware/rateLimiter';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
+  clearStayTranscriptController,
   getGuestChatHistoryController,
   getStayTranscriptController,
   sendGuestChatMessageController,
@@ -29,6 +30,14 @@ chatRouter.get(
   authorizeRoles(ROLES.ADMIN, ROLES.RECEPTION),
   validateRequest({ params: stayChatParamsSchema }),
   getStayTranscriptController
+);
+
+chatRouter.delete(
+  '/stay/:stayId',
+  authenticateStaff,
+  authorizeRoles(ROLES.ADMIN),
+  validateRequest({ params: stayChatParamsSchema }),
+  clearStayTranscriptController
 );
 
 export default chatRouter;

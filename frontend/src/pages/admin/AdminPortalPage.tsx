@@ -3,6 +3,7 @@ import {
   BookOpen,
   ClipboardList,
   QrCode,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { CheckInAndStaysPanel } from '../../components/forms/CheckInAndStaysPanel';
@@ -62,6 +63,13 @@ export const AdminPortalPage: React.FC = () => {
   useEffect(() => {
     if (!socket) return;
 
+    const refreshOverview = () => {
+      void staffApi
+        .get<ApiSuccessResponse<OperationsOverview>>('/analytics/overview')
+        .then((res) => setOverview(res.data.data))
+        .catch(() => undefined);
+    };
+
     const refreshOnRealtime = (incoming: ServiceRequest) => {
       setRequests((prev) => {
         if (deptFilter !== 'all' && incoming.department !== deptFilter) {
@@ -72,10 +80,7 @@ export const AdminPortalPage: React.FC = () => {
           ? prev.map((r) => (r._id === incoming._id ? incoming : r))
           : [incoming, ...prev];
       });
-      void staffApi
-        .get<ApiSuccessResponse<OperationsOverview>>('/analytics/overview')
-        .then((res) => setOverview(res.data.data))
-        .catch(() => undefined);
+      refreshOverview();
     };
 
     const onCreated = (incoming: ServiceRequest) => {
@@ -83,18 +88,31 @@ export const AdminPortalPage: React.FC = () => {
       refreshOnRealtime(incoming);
     };
 
+    const onDeleted = (payload: { requestId: string }) => {
+      setRequests((prev) => prev.filter((r) => r._id !== payload.requestId));
+      refreshOverview();
+    };
+
+    const onCleared = () => {
+      void loadMonitorData();
+    };
+
     socket.on(SOCKET_EVENTS.REQUEST_CREATED, onCreated);
     socket.on(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, refreshOnRealtime);
     socket.on(SOCKET_EVENTS.REQUEST_COMPLETED, refreshOnRealtime);
     socket.on(SOCKET_EVENTS.REQUEST_REASSIGNED, refreshOnRealtime);
+    socket.on(SOCKET_EVENTS.REQUEST_DELETED, onDeleted);
+    socket.on(SOCKET_EVENTS.REQUESTS_CLEARED, onCleared);
 
     return () => {
       socket.off(SOCKET_EVENTS.REQUEST_CREATED, onCreated);
       socket.off(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, refreshOnRealtime);
       socket.off(SOCKET_EVENTS.REQUEST_COMPLETED, refreshOnRealtime);
       socket.off(SOCKET_EVENTS.REQUEST_REASSIGNED, refreshOnRealtime);
+      socket.off(SOCKET_EVENTS.REQUEST_DELETED, onDeleted);
+      socket.off(SOCKET_EVENTS.REQUESTS_CLEARED, onCleared);
     };
-  }, [socket, soundEnabled, deptFilter]);
+  }, [socket, soundEnabled, deptFilter, loadMonitorData]);
 
   const handleUpdateStatus = async (requestId: string, status: RequestStatus) => {
     try {
@@ -113,6 +131,42 @@ export const AdminPortalPage: React.FC = () => {
       setError(extractErrorMessage(err, 'Reassignment failed'));
     }
   };
+
+  const handleDeleteRequest = async (requestId: string) => {
+    if (!window.confirm('Delete this chat request from the dashboard?')) return;
+    setError(null);
+    try {
+      await staffApi.delete(`/requests/${requestId}`);
+      setRequests((prev) => prev.filter((r) => r._id !== requestId));
+      await loadMonitorData();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to delete request'));
+    }
+  };
+
+  const handleBulkClear = async (scope: 'completed' | 'all') => {
+    const label =
+      scope === 'all'
+        ? 'Delete ALL chat requests from this list? This cannot be undone.'
+        : 'Clear all completed requests from the page?';
+    if (!window.confirm(label)) return;
+
+    setError(null);
+    try {
+      const params = new URLSearchParams({ scope });
+      if (deptFilter !== 'all') {
+        params.set('department', deptFilter);
+      }
+      await staffApi.delete(`/requests/clear?${params.toString()}`);
+      await loadMonitorData();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to clear requests'));
+    }
+  };
+
+  const hasCompleted = requests.some(
+    (r) => r.status === 'completed' || r.status === 'cancelled'
+  );
 
   return (
     <StaffShellLayout
@@ -187,26 +241,51 @@ export const AdminPortalPage: React.FC = () => {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-serif text-xl font-bold text-[#111111]">
-              Live Service Requests
+              Live Service & Chat Requests
             </h2>
-            <select
-              aria-label="Filter department"
-              value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="input-field !w-auto font-semibold"
-            >
-              <option value="all">All Departments</option>
-              {ALL_DEPARTMENTS.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter department"
+                value={deptFilter}
+                onChange={(e) => setDeptFilter(e.target.value)}
+                className="input-field !w-auto font-semibold"
+              >
+                <option value="all">All Departments</option>
+                {ALL_DEPARTMENTS.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+
+              {hasCompleted && (
+                <button
+                  type="button"
+                  onClick={() => void handleBulkClear('completed')}
+                  className="btn-outline !py-2 !px-3.5 !text-xs"
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-[#9A7018]" />
+                  Clear Completed
+                </button>
+              )}
+
+              {requests.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleBulkClear('all')}
+                  className="btn-danger !py-2 !px-3.5 !text-xs"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear All Chats
+                </button>
+              )}
+            </div>
           </div>
 
           {requests.length === 0 ? (
             <div className="card-surface p-12 text-center text-sm text-neutral-600">
-              No service requests yet.
+              No service or chat requests right now.
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -220,6 +299,7 @@ export const AdminPortalPage: React.FC = () => {
                   onViewTranscript={(stayId, roomNumber) =>
                     setTranscriptModal({ stayId, roomNumber })
                   }
+                  onDelete={handleDeleteRequest}
                 />
               ))}
             </div>

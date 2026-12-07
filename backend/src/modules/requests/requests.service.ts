@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import {
+  DEPARTMENT_LIST,
   DepartmentCode,
   REQUEST_PRIORITY,
   REQUEST_STATUS,
@@ -215,4 +216,53 @@ export const reassignServiceRequest = async (
   emitToStay(String(reqDoc.stayId), SOCKET_EVENTS.REQUEST_STATUS_UPDATED, reqDoc);
 
   return reqDoc;
+};
+
+export const deleteSingleServiceRequest = async (requestId: string) => {
+  const deleted = await ServiceRequestModel.findByIdAndDelete(requestId);
+  if (!deleted) {
+    throw new AppError('Service request not found.', 404, 'REQUEST_NOT_FOUND');
+  }
+
+  const payload = {
+    requestId: String(deleted._id),
+    stayId: String(deleted.stayId),
+    department: deleted.department,
+  };
+
+  emitToDepartment(deleted.department, SOCKET_EVENTS.REQUEST_DELETED, payload);
+  emitToAdmins(SOCKET_EVENTS.REQUEST_DELETED, payload);
+  emitToStay(String(deleted.stayId), SOCKET_EVENTS.REQUEST_DELETED, payload);
+
+  return payload;
+};
+
+export const clearServiceRequests = async (options: {
+  scope: 'completed' | 'all';
+  department?: DepartmentCode;
+}) => {
+  const filter: Record<string, unknown> = {};
+  if (options.scope === 'completed') {
+    filter.status = { $in: [REQUEST_STATUS.COMPLETED, REQUEST_STATUS.CANCELLED] };
+  }
+  if (options.department) {
+    filter.department = options.department;
+  }
+
+  const result = await ServiceRequestModel.deleteMany(filter);
+  const deletedCount = result.deletedCount ?? 0;
+
+  const payload = {
+    scope: options.scope,
+    department: options.department ?? null,
+    deletedCount,
+  };
+
+  const targetDepts = options.department ? [options.department] : DEPARTMENT_LIST;
+  for (const dept of targetDepts) {
+    emitToDepartment(dept, SOCKET_EVENTS.REQUESTS_CLEARED, payload);
+  }
+  emitToAdmins(SOCKET_EVENTS.REQUESTS_CLEARED, payload);
+
+  return payload;
 };

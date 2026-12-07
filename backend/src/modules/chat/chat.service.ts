@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { env } from '../../config/env';
 import { REQUEST_STATUS } from '../../constants';
 import { SOCKET_EVENTS } from '../../sockets/socket.events';
-import { emitToStay } from '../../sockets/socket.server';
+import { emitToAdmins, emitToStay } from '../../sockets/socket.server';
 import { GuestJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
 import {
@@ -59,6 +59,17 @@ export const getStayTranscriptForStaff = async (stayId: string) => {
     .sort({ createdAt: 1 })
     .limit(300);
   return { stayId, messages };
+};
+
+export const clearStayChatTranscript = async (stayId: string) => {
+  const result = await ChatMessageModel.deleteMany({ stayId });
+  const deletedCount = result.deletedCount ?? 0;
+
+  const payload = { stayId, deletedCount };
+  emitToStay(stayId, SOCKET_EVENTS.CHAT_CLEARED, payload);
+  emitToAdmins(SOCKET_EVENTS.CHAT_CLEARED, payload);
+
+  return payload;
 };
 
 export const sendGuestChatMessage = async (
