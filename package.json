@@ -1,0 +1,15 @@
+{
+  "name": "hotel-signature-inn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QR-Based Multilingual AI Hotel Guest Management & Automated Department Routing System",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix frontend run typecheck",
+    "seed": "npm --prefix backend run seed",
+    "start": "npm --prefix backend start"
+  }
+}

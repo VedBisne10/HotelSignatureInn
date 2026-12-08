@@ -46,6 +46,15 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     statusCode = 409;
     code = 'DUPLICATE_RESOURCE';
     message = 'A record with those unique details already exists.';
+  } else if (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    (err as { type?: string }).type === 'entity.too.large'
+  ) {
+    statusCode = 413;
+    code = 'PAYLOAD_TOO_LARGE';
+    message = 'Request payload exceeds the maximum allowed size (32 KB).';
   } else if (err instanceof SyntaxError && 'body' in err) {
     statusCode = 400;
     code = 'INVALID_JSON';

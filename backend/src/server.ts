@@ -19,7 +19,8 @@ const startServer = async (): Promise<void> => {
       localUrl: `http://localhost:${env.PORT}`,
       lanUrl: lanIp ? `http://${lanIp}:${env.PORT}` : undefined,
       mongoConfigured: env.isMongoConfigured,
-      openAIConfigured: env.isOpenAIConfigured,
+      openRouterConfigured: env.isAiConfigured,
+      aiModel: env.aiModel,
     });
   });
 };

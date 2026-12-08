@@ -47,8 +47,8 @@ export const processGuestChatTurn = async (
     rawDecision = parseAndValidateAiDecision(jsonOutput);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    if (reason !== 'OPENAI_UNCONFIGURED') {
-      logger.warn('OpenAI structured completion failed; using deterministic safety fallback', {
+    if (reason !== 'OPENROUTER_UNCONFIGURED' && reason !== 'OPENAI_UNCONFIGURED') {
+      logger.warn('OpenRouter GPT Luna structured completion failed; using deterministic safety fallback', {
         reason,
         roomNumber: ctx.roomNumber,
       });
@@ -75,8 +75,8 @@ export const generateRequestCompletionMessage = async (
     return await callTextCompletion(systemPrompt, userPrompt);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    if (reason !== 'OPENAI_UNCONFIGURED') {
-      logger.warn('OpenAI completion message generation failed; using localized template', {
+    if (reason !== 'OPENROUTER_UNCONFIGURED' && reason !== 'OPENAI_UNCONFIGURED') {
+      logger.warn('OpenRouter GPT Luna completion message generation failed; using localized template', {
         reason,
         roomNumber: params.roomNumber,
       });

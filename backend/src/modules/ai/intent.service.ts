@@ -2,8 +2,24 @@ import { DEPARTMENTS, DepartmentCode, REQUEST_PRIORITY } from '../../constants';
 import { GuestTurnContext, RawAiDecision } from './ai.types';
 import { rawAiDecisionSchema } from './ai.validation';
 
+export const extractJsonObjectString = (rawOutput: string): string => {
+  const trimmed = rawOutput.trim();
+  // Strip optional ```json ... ``` markdown fences returned by some OpenRouter providers
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fencedMatch && fencedMatch[1]) {
+    return fencedMatch[1].trim();
+  }
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
+};
+
 export const parseAndValidateAiDecision = (rawJsonString: string): RawAiDecision => {
-  const parsedJson = JSON.parse(rawJsonString) as unknown;
+  const cleanJson = extractJsonObjectString(rawJsonString);
+  const parsedJson = JSON.parse(cleanJson) as unknown;
   const validated = rawAiDecisionSchema.parse(parsedJson);
 
   return {
