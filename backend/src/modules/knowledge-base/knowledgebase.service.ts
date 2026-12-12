@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../utils/apiResponse';
+import { HotelTimingModel } from '../hotels/hotels.model';
 import { KnowledgeItemModel } from './knowledgebase.model';
 import { KnowledgeCategory } from './knowledgebase.types';
 import {
@@ -67,24 +68,47 @@ export const deleteKnowledgeItem = async (itemId: string) => {
  * reference string for the separate OpenAI module (Phase 4).
  */
 export const getFormattedKnowledgeContextForAI = async (): Promise<string> => {
-  const items = await KnowledgeItemModel.find({ isActive: true }).sort({
-    category: 1,
-    title: 1,
-  });
+  const canQueryTimings =
+    mongoose.connection.readyState === 1 ||
+    'mock' in (HotelTimingModel.find as unknown as Record<string, unknown>);
 
-  if (items.length === 0) {
+  const [items, structuredTimings] = await Promise.all([
+    KnowledgeItemModel.find({ isActive: true }).sort({
+      category: 1,
+      title: 1,
+    }),
+    canQueryTimings
+      ? HotelTimingModel.find({ isActive: true }).sort({
+          sortOrder: 1,
+          createdAt: 1,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const lines: string[] = [];
+
+  for (const timing of structuredTimings) {
+    const detailSuffix = timing.details ? ` (${timing.details})` : '';
+    lines.push(
+      `[TIMINGS] ${timing.activity}: ${timing.fromTime} to ${timing.toTime}${detailSuffix}`
+    );
+  }
+
+  for (const item of items) {
+    if (item.category === 'restaurant_menu') {
+      const availability = item.isAvailable ? 'Available' : 'Sold Out';
+      const priceTag =
+        typeof item.price === 'number' ? ` - ${item.currency || 'USD'} ${item.price}` : '';
+      // Compact 1-line menu summary to minimize LLM input tokens (guests browse full menu images in the Menu tab)
+      lines.push(`[RESTAURANT MENU | ${availability}] ${item.title}${priceTag}`);
+    } else {
+      lines.push(`[${item.category.toUpperCase()}] ${item.title}: ${item.content}`);
+    }
+  }
+
+  if (lines.length === 0) {
     return 'No custom hotel knowledge base entries configured yet.';
   }
 
-  return items
-    .map((item) => {
-      if (item.category === 'restaurant_menu') {
-        const availability = item.isAvailable ? 'Available' : 'Currently Unavailable';
-        const priceTag =
-          typeof item.price === 'number' ? ` - ${item.currency || 'USD'} ${item.price}` : '';
-        return `[RESTAURANT MENU | ${availability}] ${item.title}${priceTag}: ${item.content}`;
-      }
-      return `[${item.category.toUpperCase()}] ${item.title}: ${item.content}`;
-    })
-    .join('\n');
+  return lines.join('\n');
 };

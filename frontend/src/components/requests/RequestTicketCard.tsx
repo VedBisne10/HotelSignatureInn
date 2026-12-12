@@ -65,11 +65,15 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
     request.originalGuestText.trim().toLowerCase() !== request.summaryText.trim().toLowerCase();
 
   return (
-    <div className="card-surface p-5 flex flex-col justify-between gap-4 border-l-4 border-l-[#C89B3C]">
+    <div
+      className={`card-surface card-3d-hover animate-fade-up-3d p-5 flex flex-col justify-between gap-4 border-l-4 border-l-[#C89B3C] ${
+        request.status === 'pending' ? 'animate-gold-pulse' : ''
+      }`}
+    >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-lg bg-[#111111] px-3 py-1 text-xs font-bold text-[#F5D061]">
+            <span className="inline-flex items-center rounded-lg bg-[#111111] px-3 py-1 text-xs font-bold text-[#F5D061] shadow-sm">
               Room {request.roomNumber}
             </span>
             <DepartmentBadge department={request.department} />

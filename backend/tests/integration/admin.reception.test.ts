@@ -6,12 +6,13 @@ import { DEPARTMENTS, REQUEST_STATUS, ROLES } from '../../src/constants';
 import { ChatMessageModel } from '../../src/modules/chat/chat.model';
 import { EmployeeModel } from '../../src/modules/employees/employees.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
+import { HotelTimingModel, MenuImageModel } from '../../src/modules/hotels/hotels.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
 import { getFormattedKnowledgeContextForAI } from '../../src/modules/knowledge-base/knowledgebase.service';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
 import { ServiceRequestModel } from '../../src/modules/requests/requests.model';
 import { RoomModel } from '../../src/modules/rooms/rooms.model';
-import { signStaffToken } from '../../src/utils/generateToken';
+import { signGuestToken, signStaffToken } from '../../src/utils/generateToken';
 
 describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
   const app = createApp();
@@ -291,5 +292,128 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(adminBulkClear.status).toBe(200);
     expect(adminBulkClear.body.data.deletedCount).toBe(4);
+  });
+
+  it('allows only Admin to upload Menu Images (>32KB) and manage structured Activity/From/To/Details Timings visible to checked-in Guests', async () => {
+    const stayId = new mongoose.Types.ObjectId();
+    const guestId = new mongoose.Types.ObjectId();
+    const guestToken = signGuestToken({
+      sub: guestId.toString(),
+      stayId: stayId.toString(),
+      qrToken: 'guest-menu-qr-101',
+      roomNumber: '101',
+      firstName: 'John',
+      lastName: 'Winston',
+      preferredLanguage: 'en',
+    });
+
+    vi.spyOn(QRCodeModel, 'exists').mockResolvedValue({ _id: new mongoose.Types.ObjectId() });
+    vi.spyOn(GuestSessionModel, 'exists').mockResolvedValue({ _id: stayId });
+
+    // Create a ~64KB valid base64 PNG payload to verify the 8MB menu-image upload limit works alongside global 32KB protection
+    const largeBase64Chunk = 'A'.repeat(65536);
+    const sampleMenuDataUrl = `data:image/png;base64,${largeBase64Chunk}`;
+
+    // Non-admin staff cannot upload menu images
+    const forbiddenUpload = await request(app)
+      .post('/api/hotels/menu-images')
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ title: 'Main Dining Menu', imageDataUrl: sampleMenuDataUrl });
+    expect(forbiddenUpload.status).toBe(403);
+
+    vi.spyOn(MenuImageModel, 'countDocuments').mockResolvedValueOnce(0);
+    const savedMenuDoc = new MenuImageModel({
+      title: 'Main Dining Menu - Page 1',
+      imageDataUrl: sampleMenuDataUrl,
+      sortOrder: 0,
+      isActive: true,
+    });
+    vi.spyOn(MenuImageModel, 'create').mockResolvedValueOnce(
+      savedMenuDoc as unknown as Awaited<ReturnType<typeof MenuImageModel.create>>
+    );
+
+    // Admin uploads menu image
+    const uploadRes = await request(app)
+      .post('/api/hotels/menu-images')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Main Dining Menu - Page 1',
+        imageDataUrl: sampleMenuDataUrl,
+      });
+    expect(uploadRes.status).toBe(201);
+    expect(uploadRes.body.data.title).toBe('Main Dining Menu - Page 1');
+
+    // Checked-in guest retrieves menu images on their Menu page
+    vi.spyOn(MenuImageModel, 'find').mockReturnValueOnce({
+      sort: vi.fn().mockResolvedValue([savedMenuDoc]),
+    } as unknown as ReturnType<typeof MenuImageModel.find>);
+
+    const guestMenuRes = await request(app)
+      .get('/api/hotels/menu-images')
+      .set('Authorization', `Bearer ${guestToken}`);
+    expect(guestMenuRes.status).toBe(200);
+    expect(guestMenuRes.body.data).toHaveLength(1);
+    expect(guestMenuRes.body.data[0].title).toBe('Main Dining Menu - Page 1');
+
+    // Structured Hotel Timings: non-admin rejected, Admin creates Activity / From / To / Details
+    const forbiddenTiming = await request(app)
+      .post('/api/hotels/timings')
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({
+        activity: 'Breakfast Buffet',
+        fromTime: '7:00 AM',
+        toTime: '10:30 AM',
+        details: 'Ground Floor Grand Dining Room',
+      });
+    expect(forbiddenTiming.status).toBe(403);
+
+    vi.spyOn(HotelTimingModel, 'countDocuments').mockResolvedValueOnce(0);
+    const savedTimingDoc = new HotelTimingModel({
+      activity: 'Breakfast Buffet',
+      fromTime: '7:00 AM',
+      toTime: '10:30 AM',
+      details: 'Ground Floor Grand Dining Room',
+      sortOrder: 0,
+      isActive: true,
+    });
+    vi.spyOn(HotelTimingModel, 'create').mockResolvedValueOnce(
+      savedTimingDoc as unknown as Awaited<ReturnType<typeof HotelTimingModel.create>>
+    );
+
+    const createTimingRes = await request(app)
+      .post('/api/hotels/timings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        activity: 'Breakfast Buffet',
+        fromTime: '7:00 AM',
+        toTime: '10:30 AM',
+        details: 'Ground Floor Grand Dining Room',
+      });
+    expect(createTimingRes.status).toBe(201);
+    expect(createTimingRes.body.data.activity).toBe('Breakfast Buffet');
+    expect(createTimingRes.body.data.fromTime).toBe('7:00 AM');
+    expect(createTimingRes.body.data.toTime).toBe('10:30 AM');
+
+    // Checked-in guest reads structured timings
+    vi.spyOn(HotelTimingModel, 'find').mockReturnValue({
+      sort: vi.fn().mockResolvedValue([savedTimingDoc]),
+    } as unknown as ReturnType<typeof HotelTimingModel.find>);
+
+    const guestTimingsRes = await request(app)
+      .get('/api/hotels/timings')
+      .set('Authorization', `Bearer ${guestToken}`);
+    expect(guestTimingsRes.status).toBe(200);
+    expect(guestTimingsRes.body.data).toHaveLength(1);
+    expect(guestTimingsRes.body.data[0].details).toBe('Ground Floor Grand Dining Room');
+
+    // AI Knowledge context also includes Admin's structured timings
+    vi.spyOn(KnowledgeItemModel, 'find').mockReturnValueOnce({
+      sort: vi.fn().mockResolvedValue([]),
+    } as unknown as ReturnType<typeof KnowledgeItemModel.find>);
+
+    const aiContext = await getFormattedKnowledgeContextForAI();
+    expect(aiContext).toContain(
+      '[TIMINGS] Breakfast Buffet: 7:00 AM to 10:30 AM (Ground Floor Grand Dining Room)'
+    );
   });
 });

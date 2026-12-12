@@ -4,7 +4,12 @@ import { DEPARTMENT_LIST, REQUEST_PRIORITY } from '../../constants';
 export const rawAiDecisionSchema = z.object({
   replyToGuest: z.string().trim().min(1),
   detectedLanguage: z.string().trim().min(2).max(16).default('en'),
-  intent: z.enum(['info_query', 'service_request', 'unclear_or_escalation']),
+  intent: z.enum([
+    'info_query',
+    'order_confirmation_pending',
+    'service_request',
+    'unclear_or_escalation',
+  ]),
   confidence: z.coerce.number().min(0).max(1).default(0.8),
   department: z
     .enum(DEPARTMENT_LIST as [string, ...string[]])

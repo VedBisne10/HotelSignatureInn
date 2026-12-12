@@ -1,6 +1,10 @@
 import { DepartmentCode, RequestPriority } from '../../constants';
 
-export type AiIntent = 'info_query' | 'service_request' | 'unclear_or_escalation';
+export type AiIntent =
+  | 'info_query'
+  | 'order_confirmation_pending'
+  | 'service_request'
+  | 'unclear_or_escalation';
 
 export interface ConversationHistoryTurn {
   sender: 'guest' | 'ai' | 'system';

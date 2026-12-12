@@ -8,7 +8,12 @@ import {
   ROLES,
 } from '../../constants';
 import { SOCKET_EVENTS } from '../../sockets/socket.events';
-import { emitToAdmins, emitToDepartment, emitToStay } from '../../sockets/socket.server';
+import {
+  emitToAdmins,
+  emitToDepartment,
+  emitToDepartmentAndAdmins,
+  emitToStay,
+} from '../../sockets/socket.server';
 import { StaffJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
 import { IServiceRequestDocument, ServiceRequestModel } from './requests.model';
@@ -67,8 +72,7 @@ export const createRoutedServiceRequest = async (
     priority: params.priority || REQUEST_PRIORITY.NORMAL,
   });
 
-  emitToDepartment(params.department, SOCKET_EVENTS.REQUEST_CREATED, created);
-  emitToAdmins(SOCKET_EVENTS.REQUEST_CREATED, created);
+  emitToDepartmentAndAdmins(params.department, SOCKET_EVENTS.REQUEST_CREATED, created);
   emitToStay(params.stayId, SOCKET_EVENTS.REQUEST_CREATED, created);
 
   return created;
@@ -174,8 +178,7 @@ export const updateServiceRequestStatus = async (
       ? SOCKET_EVENTS.REQUEST_COMPLETED
       : SOCKET_EVENTS.REQUEST_STATUS_UPDATED;
 
-  emitToDepartment(reqDoc.department, eventName, reqDoc);
-  emitToAdmins(eventName, reqDoc);
+  emitToDepartmentAndAdmins(reqDoc.department, eventName, reqDoc);
   emitToStay(String(reqDoc.stayId), eventName, reqDoc);
 
   return reqDoc;
@@ -230,8 +233,7 @@ export const deleteSingleServiceRequest = async (requestId: string) => {
     department: deleted.department,
   };
 
-  emitToDepartment(deleted.department, SOCKET_EVENTS.REQUEST_DELETED, payload);
-  emitToAdmins(SOCKET_EVENTS.REQUEST_DELETED, payload);
+  emitToDepartmentAndAdmins(deleted.department, SOCKET_EVENTS.REQUEST_DELETED, payload);
   emitToStay(String(deleted.stayId), SOCKET_EVENTS.REQUEST_DELETED, payload);
 
   return payload;

@@ -9,6 +9,7 @@ import { ChatMessageModel } from '../../src/modules/chat/chat.model';
 import { GUEST_QUICK_REPLY_CHIPS } from '../../src/modules/chat/chat.service';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
+import { getFormattedKnowledgeContextForAI } from '../../src/modules/knowledge-base/knowledgebase.service';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
 import { ServiceRequestModel } from '../../src/modules/requests/requests.model';
 import { signGuestToken, signStaffToken } from '../../src/utils/generateToken';
@@ -94,54 +95,176 @@ describe('Phase 4 Separate OpenAI Module, Multi-Language Routing & Completion Ho
     return stayDoc;
   };
 
-  it('routes a Spanish food order to Restaurant in English while replying to the guest in Spanish', async () => {
+  it('seeks guest permission first for a Spanish food order and only creates the English Restaurant ticket after confirmation', async () => {
     const stayDoc = mockActiveGuestStay();
 
-    const mockCreateCompletion = vi.fn().mockResolvedValue({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({
-              replyToGuest: '¡Por supuesto, Sr. Winston! Hemos enviado su pedido de sopa de pollo a nuestro restaurante para la habitación 101.',
-              detectedLanguage: 'es',
-              intent: 'service_request',
-              confidence: 0.96,
-              department: 'restaurant',
-              priority: 'normal',
-              formattedRequest: 'Order generated: Chicken Soup for Room No: 101 / Mr. Winston',
-            }),
+    const mockCreateCompletion = vi
+      .fn()
+      // Turn 1: AI asks permission before placing menu order
+      .mockResolvedValueOnce({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                replyToGuest:
+                  'Con gusto, Sr. Winston. ¿Desea que confirme y envíe su pedido de 1x Sopa de Pollo ($12) a la habitación 101?',
+                detectedLanguage: 'es',
+                intent: 'order_confirmation_pending',
+                confidence: 0.97,
+                department: null,
+                priority: 'normal',
+                formattedRequest: null,
+              }),
+            },
           },
-        },
-      ],
-    });
+        ],
+      })
+      // Turn 2: Guest grants permission -> AI places the Restaurant ticket
+      .mockResolvedValueOnce({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                replyToGuest:
+                  '¡Confirmado, Sr. Winston! Hemos enviado su pedido de sopa de pollo a nuestro restaurante para la habitación 101.',
+                detectedLanguage: 'es',
+                intent: 'service_request',
+                confidence: 0.98,
+                department: 'restaurant',
+                priority: 'normal',
+                formattedRequest: 'Order generated: 1x Chicken Soup for Room No: 101 / Mr. Winston',
+              }),
+            },
+          },
+        ],
+      });
 
     setOpenAIClientForTesting({
       chat: { completions: { create: mockCreateCompletion } },
     } as unknown as OpenAI);
 
-    vi.spyOn(ServiceRequestModel, 'findOne').mockResolvedValueOnce(null);
-    vi.spyOn(ServiceRequestModel, 'create').mockImplementationOnce((async (doc: unknown) => {
-      return new ServiceRequestModel(doc as Record<string, unknown>);
-    }) as unknown as typeof ServiceRequestModel.create);
+    const createTicketSpy = vi
+      .spyOn(ServiceRequestModel, 'create')
+      .mockImplementation((async (doc: unknown) => {
+        return new ServiceRequestModel(doc as Record<string, unknown>);
+      }) as unknown as typeof ServiceRequestModel.create);
+    vi.spyOn(ServiceRequestModel, 'findOne').mockResolvedValue(null);
 
-    const res = await request(app)
+    // Step 1: Initial menu order request -> must seek permission first
+    const step1Res = await request(app)
       .post('/api/chat/message')
       .set('Authorization', `Bearer ${guestToken}`)
       .send({ text: 'Hola, quisiera pedir una sopa de pollo por favor' });
 
-    expect(res.status).toBe(201);
-    expect(res.body.data.aiMessage.detectedLanguage).toBe('es');
-    expect(res.body.data.aiMessage.text).toContain('sopa de pollo');
-    expect(res.body.data.serviceRequest).toBeTruthy();
-    expect(res.body.data.serviceRequest.department).toBe(DEPARTMENTS.RESTAURANT);
-    expect(res.body.data.serviceRequest.summaryText).toBe(
-      'Order generated: Chicken Soup for Room No: 101 / Mr. Winston'
+    expect(step1Res.status).toBe(201);
+    expect(step1Res.body.data.aiMessage.detectedLanguage).toBe('es');
+    expect(step1Res.body.data.aiMessage.intent).toBe('order_confirmation_pending');
+    expect(step1Res.body.data.serviceRequest).toBeNull();
+    expect(step1Res.body.data.routing.shouldCreateTicket).toBe(false);
+    expect(createTicketSpy).not.toHaveBeenCalled();
+
+    // Simulate chat history containing Turn 1 messages before Turn 2 confirmation
+    vi.spyOn(ChatMessageModel, 'find').mockReturnValue({
+      sort: vi.fn().mockReturnValue({
+        limit: vi.fn().mockResolvedValue([
+          new ChatMessageModel({
+            stayId,
+            sender: 'ai',
+            text: step1Res.body.data.aiMessage.text,
+            intent: 'order_confirmation_pending',
+          }),
+          new ChatMessageModel({
+            stayId,
+            sender: 'guest',
+            text: 'Hola, quisiera pedir una sopa de pollo por favor',
+          }),
+        ]),
+      }),
+    } as unknown as ReturnType<typeof ChatMessageModel.find>);
+
+    // Step 2: Guest confirms -> Restaurant order ticket created in English
+    const step2Res = await request(app)
+      .post('/api/chat/message')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({ text: 'Sí, por favor confirma mi pedido' });
+
+    expect(step2Res.status).toBe(201);
+    expect(step2Res.body.data.aiMessage.detectedLanguage).toBe('es');
+    expect(step2Res.body.data.aiMessage.intent).toBe('service_request');
+    expect(step2Res.body.data.serviceRequest).toBeTruthy();
+    expect(step2Res.body.data.serviceRequest.department).toBe(DEPARTMENTS.RESTAURANT);
+    expect(step2Res.body.data.serviceRequest.summaryText).toBe(
+      'Order generated: 1x Chicken Soup for Room No: 101 / Mr. Winston'
     );
-    expect(res.body.data.serviceRequest.originalGuestText).toBe(
-      'Hola, quisiera pedir una sopa de pollo por favor'
-    );
-    // Updates member's preferred language on the stay
+    expect(createTicketSpy).toHaveBeenCalledTimes(1);
     expect(stayDoc.guests[0].preferredLanguage).toBe('es');
+  });
+
+  it('enforces two-step menu order permission and compacts menu token context even in offline fallback mode', async () => {
+    mockActiveGuestStay();
+    setOpenAIClientForTesting(null);
+
+    // Compact menu formatting omits verbose dish prose to save LLM input tokens
+    const compactContext = await getFormattedKnowledgeContextForAI();
+    expect(compactContext).toBe('[RESTAURANT MENU | Available] Chicken Soup - USD 12');
+    expect(compactContext).not.toContain('Warm herb chicken soup');
+
+    const createTicketSpy = vi
+      .spyOn(ServiceRequestModel, 'create')
+      .mockImplementation((async (doc: unknown) => {
+        return new ServiceRequestModel(doc as Record<string, unknown>);
+      }) as unknown as typeof ServiceRequestModel.create);
+    vi.spyOn(ServiceRequestModel, 'findOne').mockResolvedValue(null);
+
+    // Turn 1: Guest asks for Chicken Soup -> offline fallback seeks permission first
+    const askRes = await request(app)
+      .post('/api/chat/message')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({ text: 'I would like to order 1x Chicken Soup' });
+
+    expect(askRes.status).toBe(201);
+    expect(askRes.body.data.aiMessage.intent).toBe('order_confirmation_pending');
+    expect(askRes.body.data.serviceRequest).toBeNull();
+    expect(createTicketSpy).not.toHaveBeenCalled();
+
+    // Mock Turn 1 AI permission prompt in history
+    vi.spyOn(ChatMessageModel, 'find').mockReturnValue({
+      sort: vi.fn().mockReturnValue({
+        limit: vi.fn().mockResolvedValue([
+          new ChatMessageModel({
+            stayId,
+            sender: 'ai',
+            text: askRes.body.data.aiMessage.text,
+            intent: 'order_confirmation_pending',
+          }),
+        ]),
+      }),
+    } as unknown as ReturnType<typeof ChatMessageModel.find>);
+
+    // Turn 2a: If guest cancels -> no ticket created
+    const cancelRes = await request(app)
+      .post('/api/chat/message')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({ text: 'No, please cancel the order.' });
+
+    expect(cancelRes.status).toBe(201);
+    expect(cancelRes.body.data.aiMessage.intent).toBe('info_query');
+    expect(cancelRes.body.data.serviceRequest).toBeNull();
+    expect(createTicketSpy).not.toHaveBeenCalled();
+
+    // Turn 2b: If guest confirms -> Restaurant ticket created
+    const confirmRes = await request(app)
+      .post('/api/chat/message')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({ text: 'Yes, please confirm and place my order.' });
+
+    expect(confirmRes.status).toBe(201);
+    expect(confirmRes.body.data.aiMessage.intent).toBe('service_request');
+    expect(confirmRes.body.data.serviceRequest).toBeTruthy();
+    expect(confirmRes.body.data.serviceRequest.department).toBe(DEPARTMENTS.RESTAURANT);
+    expect(confirmRes.body.data.serviceRequest.summaryText).toContain('Chicken Soup');
+    expect(confirmRes.body.data.serviceRequest.summaryText).toContain('Room No: 101');
+    expect(createTicketSpy).toHaveBeenCalledTimes(1);
   });
 
   it('answers pure hotel info queries without creating a service ticket', async () => {

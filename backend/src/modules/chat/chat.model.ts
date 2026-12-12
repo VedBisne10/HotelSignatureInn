@@ -38,7 +38,12 @@ const chatMessageSchema = new Schema<IChatMessageDocument>(
     },
     intent: {
       type: String,
-      enum: ['info_query', 'service_request', 'unclear_or_escalation'],
+      enum: [
+        'info_query',
+        'order_confirmation_pending',
+        'service_request',
+        'unclear_or_escalation',
+      ],
     },
     linkedRequestId: {
       type: Schema.Types.ObjectId,

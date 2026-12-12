@@ -20,19 +20,19 @@ import { ChatMessageModel } from './chat.model';
 
 export const GUEST_QUICK_REPLY_CHIPS = [
   {
-    id: 'menu',
-    label: 'Room Service Menu',
-    prompt: 'What items are on the room service menu and what are the prices?',
-  },
-  {
     id: 'housekeeping',
-    label: 'Extra Towels / Housekeeping',
+    label: 'Extra Towels',
     prompt: 'Could you please send 2 extra fresh bath towels to our room?',
   },
   {
-    id: 'wifi_timings',
-    label: 'Wi-Fi & Timings',
-    prompt: 'What is the Wi-Fi password, breakfast hours, and check-out time?',
+    id: 'cleaning',
+    label: 'Room Cleaning',
+    prompt: 'Please send housekeeping to clean our room.',
+  },
+  {
+    id: 'maintenance',
+    label: 'Maintenance Help',
+    prompt: 'We need maintenance assistance in our room.',
   },
   {
     id: 'reception',

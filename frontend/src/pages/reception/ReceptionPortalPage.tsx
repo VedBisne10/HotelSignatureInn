@@ -13,14 +13,18 @@ import {
   RequestStatus,
   ServiceRequest,
 } from '../../types';
-import { playNewRequestChime } from '../../utils/soundAlert';
+import {
+  playNewRequestChime,
+  useNotificationSound,
+} from '../../utils/soundAlert';
 
 export const ReceptionPortalPage: React.FC = () => {
   const { staffToken } = useAuth();
   const { socket, isConnected } = useRealtimeSocket(staffToken);
+  const { soundEnabled, toggleSound, testSound } = useNotificationSound();
 
   const [activeTab, setActiveTab] = useState<'stays' | 'desk_queue'>('stays');
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [liveBanner, setLiveBanner] = useState<string | null>(null);
   const [deskRequests, setDeskRequests] = useState<ServiceRequest[]>([]);
   const [stayRefreshTick, setStayRefreshTick] = useState(0);
   const [transcriptModal, setTranscriptModal] = useState<{
@@ -62,8 +66,14 @@ export const ReceptionPortalPage: React.FC = () => {
     const onCreated = (incoming: ServiceRequest) => {
       if (incoming.department === 'reception') {
         handleTicketEvent(incoming);
-        if (soundEnabled) playNewRequestChime();
       }
+      if (soundEnabled) {
+        playNewRequestChime();
+      }
+      setLiveBanner(
+        `New ${incoming.department.toUpperCase()} request — Room ${incoming.roomNumber}: ${incoming.summaryText}`
+      );
+      setTimeout(() => setLiveBanner(null), 6500);
     };
 
     const onStayCheckedOut = () => setStayRefreshTick((n) => n + 1);
@@ -116,7 +126,9 @@ export const ReceptionPortalPage: React.FC = () => {
       subtitle="Check guests in to generate QR codes, or manage Reception requests."
       isSocketConnected={isConnected}
       soundEnabled={soundEnabled}
-      onToggleSound={() => setSoundEnabled((v) => !v)}
+      onToggleSound={toggleSound}
+      onTestSound={testSound}
+      liveAlertBanner={liveBanner}
     >
       {error && (
         <div className="mb-5 rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">

@@ -273,7 +273,7 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
             {stays.map((stay) => (
               <div
                 key={stay._id}
-                className="rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4 flex flex-wrap items-center justify-between gap-4"
+                className="card-3d-hover animate-fade-up-3d rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4 flex flex-wrap items-center justify-between gap-4 transition-all"
               >
                 <div>
                   <div className="flex items-center gap-2 mb-1">

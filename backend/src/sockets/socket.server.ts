@@ -83,3 +83,18 @@ export const emitToDepartment = (
 export const emitToAdmins = (event: string, payload: unknown): void => {
   ioInstance?.to(SOCKET_ROOMS.ADMIN_ALL).emit(event, payload);
 };
+
+export const emitToDepartmentAndAdmins = (
+  department: DepartmentCode,
+  event: string,
+  payload: unknown
+): void => {
+  ioInstance
+    ?.to(SOCKET_ROOMS.department(department))
+    .to(SOCKET_ROOMS.ADMIN_ALL)
+    .emit(event, payload);
+};
+
+export const emitToAllConnected = (event: string, payload: unknown): void => {
+  ioInstance?.emit(event, payload);
+};

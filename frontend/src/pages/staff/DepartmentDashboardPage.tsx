@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BellRing, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
 import { RequestTicketCard } from '../../components/requests/RequestTicketCard';
@@ -13,13 +13,17 @@ import {
   RequestStatus,
   ServiceRequest,
 } from '../../types';
-import { playNewRequestChime } from '../../utils/soundAlert';
+import {
+  playNewRequestChime,
+  useNotificationSound,
+} from '../../utils/soundAlert';
 
 type QueueTab = 'active' | 'completed';
 
 export const DepartmentDashboardPage: React.FC = () => {
   const { staffToken, staffUser } = useAuth();
   const { socket, isConnected } = useRealtimeSocket(staffToken);
+  const { soundEnabled, toggleSound, testSound } = useNotificationSound();
 
   const canManageAllDepts =
     staffUser?.role === 'admin' || staffUser?.role === 'reception';
@@ -27,7 +31,6 @@ export const DepartmentDashboardPage: React.FC = () => {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [tab, setTab] = useState<QueueTab>('active');
   const [deptFilter, setDeptFilter] = useState<string>('all');
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [liveBanner, setLiveBanner] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -158,15 +161,10 @@ export const DepartmentDashboardPage: React.FC = () => {
       subtitle="Click Start when working on a room request, and Mark Completed when delivered."
       isSocketConnected={isConnected}
       soundEnabled={soundEnabled}
-      onToggleSound={() => setSoundEnabled((v) => !v)}
+      onToggleSound={toggleSound}
+      onTestSound={testSound}
+      liveAlertBanner={liveBanner}
     >
-      {liveBanner && (
-        <div className="mb-5 rounded-2xl border-2 border-[#C89B3C] bg-[#FBF5E6] px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-[#111111]">
-          <BellRing className="h-5 w-5 text-[#9A7018] shrink-0" />
-          <span>{liveBanner}</span>
-        </div>
-      )}
-
       {error && (
         <div className="mb-5 rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">
           {error}

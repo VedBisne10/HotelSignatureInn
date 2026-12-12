@@ -61,12 +61,33 @@ describe('Phase 6 Unit Tests — OpenRouter GPT-6 Luna, Routing, Localization & 
     expect(mockCreate.mock.calls[1][0].response_format).toBeUndefined();
   });
 
-  it('embeds prompt-injection guardrails and dual-language ticket rules in system prompt', () => {
+  it('embeds prompt-injection guardrails, dual-language ticket rules, and mandatory menu order permission rule in system prompt', () => {
     const prompt = buildGuestConciergeSystemPrompt(sampleContext);
     expect(prompt).toContain('SECURITY & PROMPT-INJECTION GUARDRAILS');
+    expect(prompt).toContain('MANDATORY PERMISSION RULE BEFORE PLACING ANY RESTAURANT / MENU ORDER');
+    expect(prompt).toContain('order_confirmation_pending');
     expect(prompt).toContain('Room No: 305');
     expect(prompt).toContain('CLEAR ENGLISH');
     expect(prompt).toContain('[WIFI] SignatureInn_Guest_5G');
+  });
+
+  it('blocks ticket creation whenever intent is order_confirmation_pending even if LLM populates department', () => {
+    const routed = resolveDepartmentRouting(
+      {
+        replyToGuest: 'Would you like me to confirm and place your order for 1x Hot Coffee Pot to Room 305?',
+        detectedLanguage: 'en',
+        intent: 'order_confirmation_pending',
+        confidence: 0.96,
+        department: DEPARTMENTS.RESTAURANT,
+        priority: REQUEST_PRIORITY.NORMAL,
+        formattedRequest: 'Order generated: 1 Hot Coffee Pot',
+      },
+      sampleContext
+    );
+
+    expect(routed.shouldCreateTicket).toBe(false);
+    expect(routed.department).toBeNull();
+    expect(routed.formattedRequest).toBeNull();
   });
 
   it('enriches formattedRequest with Room No and guest surname if omitted by LLM', () => {

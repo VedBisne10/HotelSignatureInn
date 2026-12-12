@@ -6,6 +6,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { Tilt3DCard } from '../../components/common/Tilt3DCard';
 import { CheckInAndStaysPanel } from '../../components/forms/CheckInAndStaysPanel';
 import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
@@ -21,7 +22,10 @@ import {
   RequestStatus,
   ServiceRequest,
 } from '../../types';
-import { playNewRequestChime } from '../../utils/soundAlert';
+import {
+  playNewRequestChime,
+  useNotificationSound,
+} from '../../utils/soundAlert';
 import { KnowledgeAndMenuTab } from './KnowledgeAndMenuTab';
 import { StaffAndRoomsTab } from './StaffAndRoomsTab';
 
@@ -30,9 +34,10 @@ type AdminTab = 'monitor' | 'stays' | 'knowledge' | 'staff_rooms';
 export const AdminPortalPage: React.FC = () => {
   const { staffToken } = useAuth();
   const { socket, isConnected } = useRealtimeSocket(staffToken);
+  const { soundEnabled, toggleSound, testSound } = useNotificationSound();
 
   const [tab, setTab] = useState<AdminTab>('monitor');
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [liveBanner, setLiveBanner] = useState<string | null>(null);
   const [overview, setOverview] = useState<OperationsOverview | null>(null);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [deptFilter, setDeptFilter] = useState<string>('all');
@@ -85,6 +90,10 @@ export const AdminPortalPage: React.FC = () => {
 
     const onCreated = (incoming: ServiceRequest) => {
       if (soundEnabled) playNewRequestChime();
+      setLiveBanner(
+        `New ${incoming.department.toUpperCase()} request — Room ${incoming.roomNumber}: ${incoming.summaryText}`
+      );
+      setTimeout(() => setLiveBanner(null), 6500);
       refreshOnRealtime(incoming);
     };
 
@@ -174,7 +183,9 @@ export const AdminPortalPage: React.FC = () => {
       subtitle="Manage all room requests, guest check-ins & QR codes, restaurant menu, and staff accounts."
       isSocketConnected={isConnected}
       soundEnabled={soundEnabled}
-      onToggleSound={() => setSoundEnabled((v) => !v)}
+      onToggleSound={toggleSound}
+      onTestSound={testSound}
+      liveAlertBanner={liveBanner}
     >
       {error && (
         <div className="mb-5 rounded-xl bg-red-50 border border-red-300 px-4 py-2.5 text-xs font-medium text-red-700">
@@ -188,7 +199,7 @@ export const AdminPortalPage: React.FC = () => {
           [
             { id: 'monitor', label: 'All Requests', icon: ClipboardList },
             { id: 'stays', label: 'Check-In & QR Codes', icon: QrCode },
-            { id: 'knowledge', label: 'Hotel Info & Menu', icon: BookOpen },
+            { id: 'knowledge', label: 'Menu, Timings & About', icon: BookOpen },
             { id: 'staff_rooms', label: 'Staff & Rooms', icon: Users },
           ] as { id: AdminTab; label: string; icon: React.ElementType }[]
         ).map((item) => {
@@ -211,31 +222,31 @@ export const AdminPortalPage: React.FC = () => {
       {tab === 'monitor' && (
         <div className="space-y-6">
           {overview && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="card-surface p-5 border-t-4 border-t-[#C89B3C]">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 stage-3d">
+              <Tilt3DCard maxTiltDeg={8} liftPx={5} className="card-surface p-5 border-t-4 border-t-[#C89B3C] animate-fade-up-3d stagger-1">
                 <div className="text-xs font-bold text-neutral-600">Checked-In Rooms</div>
-                <div className="font-serif text-3xl font-bold text-[#111111] mt-1">
+                <div className="font-serif text-3xl font-bold text-[#111111] mt-1 depth-z-10">
                   {overview.activeStaysCount}
                 </div>
-              </div>
-              <div className="card-surface p-5 border-t-4 border-t-[#111111]">
+              </Tilt3DCard>
+              <Tilt3DCard maxTiltDeg={8} liftPx={5} className="card-surface p-5 border-t-4 border-t-[#111111] animate-fade-up-3d stagger-2">
                 <div className="text-xs font-bold text-neutral-600">Pending Requests</div>
-                <div className="font-serif text-3xl font-bold text-[#9A7018] mt-1">
+                <div className="font-serif text-3xl font-bold text-[#9A7018] mt-1 depth-z-10">
                   {overview.requestsByStatus.pending}
                 </div>
-              </div>
-              <div className="card-surface p-5 border-t-4 border-t-[#C89B3C]">
+              </Tilt3DCard>
+              <Tilt3DCard maxTiltDeg={8} liftPx={5} className="card-surface p-5 border-t-4 border-t-[#C89B3C] animate-fade-up-3d stagger-3">
                 <div className="text-xs font-bold text-neutral-600">In Progress</div>
-                <div className="font-serif text-3xl font-bold text-[#111111] mt-1">
+                <div className="font-serif text-3xl font-bold text-[#111111] mt-1 depth-z-10">
                   {overview.requestsByStatus.in_progress}
                 </div>
-              </div>
-              <div className="card-surface p-5 border-t-4 border-t-[#111111]">
+              </Tilt3DCard>
+              <Tilt3DCard maxTiltDeg={8} liftPx={5} className="card-surface p-5 border-t-4 border-t-[#111111] animate-fade-up-3d stagger-4">
                 <div className="text-xs font-bold text-neutral-600">Completed</div>
-                <div className="font-serif text-3xl font-bold text-emerald-700 mt-1">
+                <div className="font-serif text-3xl font-bold text-emerald-700 mt-1 depth-z-10">
                   {overview.requestsByStatus.completed}
                 </div>
-              </div>
+              </Tilt3DCard>
             </div>
           )}
 

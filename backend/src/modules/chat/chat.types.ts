@@ -1,7 +1,11 @@
 import { Types } from 'mongoose';
 
 export type ChatSender = 'guest' | 'ai' | 'system';
-export type ChatIntent = 'info_query' | 'service_request' | 'unclear_or_escalation';
+export type ChatIntent =
+  | 'info_query'
+  | 'order_confirmation_pending'
+  | 'service_request'
+  | 'unclear_or_escalation';
 
 export interface IChatMessage {
   _id?: Types.ObjectId;

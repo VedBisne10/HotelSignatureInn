@@ -41,6 +41,39 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
   const text = ctx.guestMessage.toLowerCase();
   const guestLabel = `Mr./Ms. ${ctx.guestLastName}`;
 
+  // Check if guest is confirming or cancelling a pending menu order from the previous AI turn
+  const lastAiMsg = [...ctx.recentMessages]
+    .reverse()
+    .find((m) => m.sender === 'ai');
+  const pendingOrderMatch = lastAiMsg?.text.match(/confirm and place your order for:\s*"([^"]+)"/i);
+
+  if (pendingOrderMatch) {
+    if (/^(yes|yeah|yep|sure|confirm|ok|okay|please|go ahead|place|si|sí|haan)\b/i.test(text)) {
+      const confirmedOrderText = pendingOrderMatch[1];
+      return {
+        replyToGuest: `Thank you for confirming! Your order (${confirmedOrderText}) has been placed with our Restaurant & Room Service team for Room ${ctx.roomNumber}.`,
+        detectedLanguage: ctx.preferredLanguage || 'en',
+        intent: 'service_request',
+        confidence: 0.92,
+        department: DEPARTMENTS.RESTAURANT,
+        priority: REQUEST_PRIORITY.NORMAL,
+        formattedRequest: `Order generated: ${confirmedOrderText} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+      };
+    }
+
+    if (/^(no|nope|cancel|stop|don't|dont)\b/i.test(text)) {
+      return {
+        replyToGuest: `No problem—I have cancelled that pending order. Let me know anytime if you would like something else!`,
+        detectedLanguage: ctx.preferredLanguage || 'en',
+        intent: 'info_query',
+        confidence: 0.9,
+        department: null,
+        priority: REQUEST_PRIORITY.NORMAL,
+        formattedRequest: null,
+      };
+    }
+  }
+
   if (
     /\b(wifi|wi-fi|passwords?|internet|check-out|checkout|timings?|hours?|pool|breakfast)\b/.test(
       text
@@ -73,19 +106,27 @@ export const buildRuleBasedFallbackDecision = (ctx: GuestTurnContext): RawAiDeci
     };
   }
 
+  const matchesConfiguredMenuItem = Array.from(
+    ctx.knowledgeContext.matchAll(/\[RESTAURANT MENU \| Available\]\s*([^-\n]+)/gi)
+  ).some((match) => {
+    const title = match[1]?.trim().toLowerCase();
+    return Boolean(title && title.length >= 3 && text.includes(title));
+  });
+
   if (
-    /\b(soups?|sandwich(?:es)?|pizzas?|chais?|coffees?|teas?|waters?|foods?|orders?|hungry|menus?|dinners?|lunch(?:es)?)\b/.test(
+    matchesConfiguredMenuItem ||
+    /\b(soups?|sandwich(?:es)?|pizzas?|chais?|coffees?|teas?|waters?|foods?|orders?|hungry|menus?|dinners?|lunch(?:es)?|burgers?|pastas?|salads?|currys?|curries|juices?|desserts?)\b/.test(
       text
     )
   ) {
     return {
-      replyToGuest: `Your order has been forwarded to our Restaurant & Room Service team for Room ${ctx.roomNumber}!`,
+      replyToGuest: `Before I place this order, please confirm: would you like me to confirm and place your order for: "${ctx.guestMessage.trim()}" to Room ${ctx.roomNumber}? Reply "Yes" to confirm.`,
       detectedLanguage: ctx.preferredLanguage || 'en',
-      intent: 'service_request',
-      confidence: 0.85,
-      department: DEPARTMENTS.RESTAURANT,
+      intent: 'order_confirmation_pending',
+      confidence: 0.9,
+      department: null,
       priority: REQUEST_PRIORITY.NORMAL,
-      formattedRequest: `Order generated: ${ctx.guestMessage.trim()} for Room No: ${ctx.roomNumber} / ${guestLabel}`,
+      formattedRequest: null,
     };
   }
 

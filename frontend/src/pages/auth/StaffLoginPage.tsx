@@ -122,20 +122,20 @@ export const StaffLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#F9F6F0]">
-      {/* Left Side: Full-Bleed Edge-to-Edge Showcase Image */}
-      <div className="lg:col-span-7 relative h-72 sm:h-96 lg:h-auto lg:min-h-screen bg-[#111111]">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#F9F6F0] overflow-hidden">
+      {/* Left Side: Full-Bleed Edge-to-Edge Showcase Image with Subtle Cinema Zoom */}
+      <div className="lg:col-span-7 relative h-72 sm:h-96 lg:h-auto lg:min-h-screen bg-[#111111] overflow-hidden">
         <img
           src={loginHeroImg}
           alt="Hotel Signature Inn Smart Concierge & Operations"
           decoding="sync"
           fetchPriority="high"
-          className="w-full h-full object-cover object-[22%_center] contrast-[1.02]"
+          className="w-full h-full object-cover object-[22%_center] contrast-[1.02] animate-hero-zoom"
         />
-        <div className="absolute top-6 left-6">
+        <div className="absolute top-6 left-6 animate-gentle-float">
           <Link
             to="/"
-            className="inline-flex items-center gap-2.5 rounded-xl bg-[#111111]/85 backdrop-blur-md border border-[#C89B3C]/70 px-4 py-2.5 text-white shadow-lg hover:bg-[#111111] transition"
+            className="inline-flex items-center gap-2.5 rounded-xl bg-[#111111]/88 backdrop-blur-md border border-[#C89B3C]/80 px-4 py-2.5 text-white shadow-2xl hover:bg-[#111111] hover:-translate-y-0.5 transition"
           >
             <Building2 className="h-4 w-4 text-[#C89B3C]" />
             <span className="font-serif text-sm font-bold tracking-wide">
@@ -145,9 +145,13 @@ export const StaffLoginPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Right Side: Full-Height Login & Create Account Section */}
-      <div className="lg:col-span-5 flex items-center justify-center px-6 sm:px-12 py-10 lg:min-h-screen bg-[#F9F6F0] lg:border-l-2 border-[#DFC484]">
-        <div className="max-w-md w-full space-y-6">
+      {/* Right Side: Full-Height Login & Create Account Section with 3D Animated Form Transitions */}
+      <div className="relative lg:col-span-5 flex items-center justify-center px-6 sm:px-12 py-10 lg:min-h-screen bg-[#F9F6F0] lg:border-l-2 border-[#DFC484]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-gradient-to-bl from-[#F5D061]/25 to-transparent blur-3xl animate-orb-drift"
+        />
+        <div className="relative z-10 max-w-md w-full space-y-6 animate-fade-up-3d">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-[#9A7018]">
               Staff & Operations Portal
@@ -200,7 +204,11 @@ export const StaffLoginPage: React.FC = () => {
 
           {mode === 'login' ? (
             <>
-              <form onSubmit={(e) => void handleLogin(e)} className="space-y-4">
+              <form
+                key="staff-login-form"
+                onSubmit={(e) => void handleLogin(e)}
+                className="space-y-4 animate-pop-in-3d"
+              >
                 <div>
                   <label className="block text-xs font-bold text-[#111111] mb-1.5">
                     Email Address
@@ -236,7 +244,11 @@ export const StaffLoginPage: React.FC = () => {
               </form>
             </>
           ) : (
-            <form onSubmit={(e) => void handleRegister(e)} className="space-y-3.5">
+            <form
+              key="staff-register-form"
+              onSubmit={(e) => void handleRegister(e)}
+              className="space-y-3.5 animate-pop-in-3d"
+            >
               <div>
                 <label className="block text-xs font-bold text-[#111111] mb-1">
                   Full Name *

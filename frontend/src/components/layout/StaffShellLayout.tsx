@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BellRing,
   Building2,
   ClipboardList,
   ConciergeBell,
@@ -19,6 +20,8 @@ interface StaffShellLayoutProps {
   isSocketConnected: boolean;
   soundEnabled?: boolean;
   onToggleSound?: () => void;
+  onTestSound?: () => void;
+  liveAlertBanner?: string | null;
   children: React.ReactNode;
 }
 
@@ -28,6 +31,8 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
   isSocketConnected,
   soundEnabled,
   onToggleSound,
+  onTestSound,
+  liveAlertBanner,
   children,
 }) => {
   const { staffUser, clearStaffAuth } = useAuth();
@@ -57,9 +62,9 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
         <Link
           to="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center gap-3 pb-4 border-b border-[#E2DACB]"
+          className="group flex items-center gap-3 pb-4 border-b border-[#E2DACB]"
         >
-          <div className="h-11 w-11 shrink-0 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C] shadow-sm">
+          <div className="emblem-3d h-11 w-11 shrink-0 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
             <Building2 className="h-5 w-5" />
           </div>
           <div className="min-w-0">
@@ -86,10 +91,10 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition ${
+                  className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-200 ${
                     active
-                      ? 'bg-[#111111] text-white border-2 border-[#111111] shadow-md'
-                      : 'bg-[#F9F6F0] text-[#111111] border-[1.5px] border-[#DFC484] hover:bg-[#FBF5E6] hover:border-[#C89B3C]'
+                      ? 'bg-[#111111] text-white border-2 border-[#111111] shadow-[0_6px_16px_-4px_rgba(17,17,17,0.45),0_3px_0_#C89B3C] -translate-y-0.5'
+                      : 'bg-[#F9F6F0] text-[#111111] border-[1.5px] border-[#DFC484] hover:bg-[#FBF5E6] hover:border-[#C89B3C] hover:translate-x-1'
                   }`}
                 >
                   <Icon
@@ -134,18 +139,31 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
         )}
 
         {onToggleSound && (
-          <button
-            type="button"
-            onClick={onToggleSound}
-            className={
-              soundEnabled
-                ? 'btn-gold w-full !py-2.5 !text-xs'
-                : 'btn-outline w-full !py-2.5 !text-xs'
-            }
-          >
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            {soundEnabled ? 'Notification Sound: On' : 'Notification Sound: Muted'}
-          </button>
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={onToggleSound}
+              className={
+                soundEnabled
+                  ? 'btn-gold w-full !py-2.5 !text-xs'
+                  : 'btn-outline w-full !py-2.5 !text-xs'
+              }
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundEnabled ? 'Notification Sound: On' : 'Notification Sound: Muted'}
+            </button>
+
+            {onTestSound && (
+              <button
+                type="button"
+                onClick={onTestSound}
+                className="btn-outline w-full !py-2 !text-xs"
+              >
+                <BellRing className="h-3.5 w-3.5 text-[#9A7018]" />
+                Test Bell Sound
+              </button>
+            )}
+          </div>
         )}
 
         <button
@@ -209,14 +227,26 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
       )}
 
       {/* Main Page Content */}
-      <main className="flex-1 min-w-0 px-4 sm:px-6 md:px-10 py-7">
-        <div className="max-w-5xl mx-auto">
+      <main className="relative flex-1 min-w-0 px-4 sm:px-6 md:px-10 py-7 overflow-x-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 right-0 h-72 w-72 rounded-full bg-gradient-to-bl from-[#F5D061]/20 via-[#DFC484]/10 to-transparent blur-3xl animate-orb-drift print:hidden"
+        />
+        <div className="relative z-10 max-w-5xl mx-auto animate-fade-up-3d">
           <div className="mb-6 pb-4 border-b border-[#E2DACB] print:hidden">
             <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#111111]">
               {title}
             </h1>
             <p className="text-sm text-neutral-600 mt-1">{subtitle}</p>
           </div>
+
+          {liveAlertBanner && (
+            <div className="mb-5 rounded-2xl border-2 border-[#C89B3C] bg-[#FBF5E6] px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-[#111111] shadow-md animate-pop-in-3d print:hidden">
+              <BellRing className="h-5 w-5 text-[#9A7018] shrink-0 animate-bounce" />
+              <span>{liveAlertBanner}</span>
+            </div>
+          )}
+
           {children}
         </div>
       </main>

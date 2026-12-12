@@ -70,7 +70,11 @@ export interface ChatMessage {
   sender: 'guest' | 'ai' | 'system';
   text: string;
   detectedLanguage?: string;
-  intent?: 'info_query' | 'service_request' | 'unclear_or_escalation';
+  intent?:
+    | 'info_query'
+    | 'order_confirmation_pending'
+    | 'service_request'
+    | 'unclear_or_escalation';
   linkedRequestId?: string;
   createdAt: string;
 }
@@ -149,6 +153,43 @@ export interface KnowledgeItem {
   updatedAt: string;
 }
 
+export interface HotelProfile {
+  _id: string;
+  name: string;
+  code: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  wifiSsid?: string;
+  wifiPassword?: string;
+  aboutDescription?: string;
+  checkInTime: string;
+  checkOutTime: string;
+  defaultCurrency: string;
+}
+
+export interface MenuImageRecord {
+  _id: string;
+  title: string;
+  imageDataUrl: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HotelTimingRecord {
+  _id: string;
+  activity: string;
+  fromTime: string;
+  toTime: string;
+  details?: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface RoomRecord {
   _id: string;
   roomNumber: string;
@@ -179,7 +220,11 @@ export interface OperationsOverview {
 export interface AiRoutingPreviewResult {
   replyToGuest: string;
   detectedLanguage: string;
-  intent: 'info_query' | 'service_request' | 'unclear_or_escalation';
+  intent:
+    | 'info_query'
+    | 'order_confirmation_pending'
+    | 'service_request'
+    | 'unclear_or_escalation';
   confidence: number;
   routing: {
     shouldCreateTicket: boolean;

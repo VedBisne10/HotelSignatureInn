@@ -24,7 +24,10 @@ export const resolveDepartmentRouting = (
   decision: RawAiDecision,
   ctx: GuestTurnContext
 ): ResolvedRoutingDecision => {
-  if (decision.intent === 'info_query') {
+  if (
+    decision.intent === 'info_query' ||
+    decision.intent === 'order_confirmation_pending'
+  ) {
     return {
       shouldCreateTicket: false,
       department: null,

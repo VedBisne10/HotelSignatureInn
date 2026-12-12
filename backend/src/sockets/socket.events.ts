@@ -10,6 +10,7 @@ export const SOCKET_EVENTS = {
   REQUEST_DELETED: 'request:deleted',
   REQUESTS_CLEARED: 'request:cleared',
   STAY_CHECKED_OUT: 'stay:checked_out',
+  HOTEL_CONTENT_UPDATED: 'hotel:content_updated',
 } as const;
 
 export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];

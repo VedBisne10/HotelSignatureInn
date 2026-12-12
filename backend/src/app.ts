@@ -63,6 +63,9 @@ export const createApp = (options?: { enforceHttps?: boolean }): Application => 
 
   app.use(cors(corsOptions));
 
+  // Dedicated 8MB body limit exclusively for Admin menu image uploads; all other routes remain capped at 32KB
+  app.use('/api/hotels/menu-images', express.json({ limit: '8mb' }));
+
   // Strict payload size limits to prevent payload / prompt abuse
   app.use(express.json({ limit: '32kb' }));
   app.use(express.urlencoded({ extended: true, limit: '32kb' }));
