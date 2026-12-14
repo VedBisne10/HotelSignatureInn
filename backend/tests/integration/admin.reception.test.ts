@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { DEPARTMENTS, REQUEST_STATUS, ROLES } from '../../src/constants';
 import { ChatMessageModel } from '../../src/modules/chat/chat.model';
+import { DepartmentModel } from '../../src/modules/departments/departments.model';
 import { EmployeeModel } from '../../src/modules/employees/employees.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
 import { HotelTimingModel, MenuImageModel } from '../../src/modules/hotels/hotels.model';
@@ -415,5 +416,45 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     expect(aiContext).toContain(
       '[TIMINGS] Breakfast Buffet: 7:00 AM to 10:30 AM (Ground Floor Grand Dining Room)'
     );
+  });
+
+  it('allows Admin to dynamically create and delete custom departments while protecting Reception', async () => {
+    // Non-admin cannot create departments
+    const forbiddenCreate = await request(app)
+      .post('/api/departments')
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ name: 'Spa & Wellness' });
+    expect(forbiddenCreate.status).toBe(403);
+
+    vi.spyOn(DepartmentModel, 'findOne').mockResolvedValueOnce(null);
+    vi.spyOn(DepartmentModel, 'create').mockImplementationOnce((async (doc: unknown) => {
+      return new DepartmentModel(doc as Record<string, unknown>);
+    }) as unknown as typeof DepartmentModel.create);
+
+    const createRes = await request(app)
+      .post('/api/departments')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Spa & Wellness' });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.code).toBe('spa_and_wellness');
+    expect(createRes.body.data.name).toBe('Spa & Wellness');
+
+    // Reception desk cannot be deleted
+    const protectReceptionRes = await request(app)
+      .delete('/api/departments/reception')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(protectReceptionRes.status).toBe(400);
+    expect(protectReceptionRes.body.code).toBe('CANNOT_DELETE_RECEPTION');
+
+    // Custom department can be deleted by Admin
+    vi.spyOn(DepartmentModel, 'findOneAndDelete').mockResolvedValueOnce(
+      new DepartmentModel({ code: 'spa_and_wellness', name: 'Spa & Wellness' })
+    );
+    const delCustomRes = await request(app)
+      .delete('/api/departments/spa_and_wellness')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delCustomRes.status).toBe(200);
+    expect(delCustomRes.body.data.deleted).toBe(true);
   });
 });

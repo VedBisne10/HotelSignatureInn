@@ -17,7 +17,7 @@ Hotel Signature Inn provides every checked-in guest with a **unique QR code** li
 - `admin:all` — Streams all incoming requests and status transitions to Admin & Reception monitors.
 
 ## 4. Separate AI Module (`backend/src/modules/ai`)
-- Connects to **OpenRouter** (`https://openrouter.ai/api/v1`) running **GPT-6 Luna** (`OPENROUTER_MODEL=openai/gpt-6-luna`).
+- Connects directly to the **OpenAI API** (`https://api.openai.com/v1`) running **GPT-6 Luna** (`OPENAI_MODEL=gpt-6-luna`, `OPENAI_REASONING_EFFORT=none`).
 - Replies to the guest in their **detected language** while normalizing staff tickets (`formattedRequest`) into **English** (e.g., `Order generated: Chicken Soup for Room No: 101 / Mr. Winston`).
 - Automatically routes ambiguous or low-confidence requests to `reception`.
 - Generates a warm completion message in the guest's language when a department marks a request `completed`.

@@ -4,10 +4,10 @@ import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
 import { RequestTicketCard } from '../../components/requests/RequestTicketCard';
 import { useAuth } from '../../context/AuthContext';
+import { formatDepartmentLabel, useDepartments } from '../../hooks/useDepartments';
 import { SOCKET_EVENTS, useRealtimeSocket } from '../../hooks/useRealtimeSocket';
 import { extractErrorMessage, staffApi } from '../../services/api';
 import {
-  ALL_DEPARTMENTS,
   ApiSuccessResponse,
   DepartmentCode,
   RequestStatus,
@@ -24,6 +24,7 @@ export const DepartmentDashboardPage: React.FC = () => {
   const { staffToken, staffUser } = useAuth();
   const { socket, isConnected } = useRealtimeSocket(staffToken);
   const { soundEnabled, toggleSound, testSound } = useNotificationSound();
+  const { departments } = useDepartments();
 
   const canManageAllDepts =
     staffUser?.role === 'admin' || staffUser?.role === 'reception';
@@ -152,7 +153,7 @@ export const DepartmentDashboardPage: React.FC = () => {
   );
 
   const deptTitle = staffUser?.department
-    ? `${staffUser.department.charAt(0).toUpperCase() + staffUser.department.slice(1)} Requests`
+    ? `${formatDepartmentLabel(staffUser.department)} Requests`
     : 'Department Requests';
 
   return (
@@ -198,7 +199,7 @@ export const DepartmentDashboardPage: React.FC = () => {
               className="input-field !w-auto font-semibold"
             >
               <option value="all">All Departments</option>
-              {ALL_DEPARTMENTS.map((d) => (
+              {departments.map((d) => (
                 <option key={d.code} value={d.code}>
                   {d.label}
                 </option>

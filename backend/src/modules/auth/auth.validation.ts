@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { DEPARTMENT_LIST, ROLES } from '../../constants';
+import { ROLES } from '../../constants';
+import { departmentCodeSchema } from '../departments/departments.validation';
 
 export const staffLoginBodySchema = z.object({
   email: z.string().trim().email('Please provide a valid email address').max(150),
@@ -14,7 +15,7 @@ export const staffRegisterBodySchema = z
     role: z
       .enum([ROLES.ADMIN, ROLES.RECEPTION, ROLES.DEPARTMENT_STAFF])
       .default(ROLES.DEPARTMENT_STAFF),
-    department: z.enum(DEPARTMENT_LIST as [string, ...string[]]).optional(),
+    department: departmentCodeSchema.optional(),
     phone: z.string().trim().max(30).optional(),
     registrationCode: z.string().trim().max(128).optional(),
   })

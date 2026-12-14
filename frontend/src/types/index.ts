@@ -1,18 +1,22 @@
 export type UserRole = 'admin' | 'reception' | 'department_staff' | 'guest';
 
-export type DepartmentCode =
-  | 'housekeeping'
-  | 'restaurant'
-  | 'maintenance'
-  | 'concierge'
-  | 'reception';
+export type DepartmentCode = string;
+
+export interface DepartmentRecord {
+  _id?: string;
+  code: string;
+  name: string;
+  description?: string;
+  contactExtension?: string;
+  isActive: boolean;
+}
 
 export const ALL_DEPARTMENTS: { code: DepartmentCode; label: string }[] = [
   { code: 'housekeeping', label: 'Housekeeping' },
   { code: 'restaurant', label: 'Restaurant & Room Service' },
-  { code: 'maintenance', label: 'Maintenance' },
-  { code: 'concierge', label: 'Concierge' },
-  { code: 'reception', label: 'Reception / Front Desk' },
+  { code: 'maintenance', label: 'Maintenance & Engineering' },
+  { code: 'concierge', label: 'Concierge & Bell Desk' },
+  { code: 'reception', label: 'Reception & Front Desk' },
 ];
 
 export type RequestStatus =

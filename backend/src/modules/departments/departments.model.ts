@@ -1,5 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
-import { DEPARTMENT_LIST } from '../../constants';
+import { DEPARTMENT_CODE_REGEX } from '../../constants';
 import { IDepartment } from './departments.types';
 
 export interface IDepartmentDocument extends Omit<IDepartment, '_id'>, Document {}
@@ -8,11 +8,12 @@ const departmentSchema = new Schema<IDepartmentDocument>(
   {
     code: {
       type: String,
-      enum: DEPARTMENT_LIST,
       required: true,
       unique: true,
       lowercase: true,
       trim: true,
+      maxlength: 40,
+      match: DEPARTMENT_CODE_REGEX,
     },
     name: {
       type: String,
@@ -22,8 +23,8 @@ const departmentSchema = new Schema<IDepartmentDocument>(
     },
     description: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
       maxlength: 300,
     },
     contactExtension: {
@@ -34,6 +35,7 @@ const departmentSchema = new Schema<IDepartmentDocument>(
     isActive: {
       type: Boolean,
       default: true,
+      index: true,
     },
   },
   { timestamps: true }

@@ -12,10 +12,10 @@ import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
 import { RequestTicketCard } from '../../components/requests/RequestTicketCard';
 import { useAuth } from '../../context/AuthContext';
+import { useDepartments } from '../../hooks/useDepartments';
 import { SOCKET_EVENTS, useRealtimeSocket } from '../../hooks/useRealtimeSocket';
 import { extractErrorMessage, staffApi } from '../../services/api';
 import {
-  ALL_DEPARTMENTS,
   ApiSuccessResponse,
   DepartmentCode,
   OperationsOverview,
@@ -35,6 +35,7 @@ export const AdminPortalPage: React.FC = () => {
   const { staffToken } = useAuth();
   const { socket, isConnected } = useRealtimeSocket(staffToken);
   const { soundEnabled, toggleSound, testSound } = useNotificationSound();
+  const { departments } = useDepartments();
 
   const [tab, setTab] = useState<AdminTab>('monitor');
   const [liveBanner, setLiveBanner] = useState<string | null>(null);
@@ -198,9 +199,8 @@ export const AdminPortalPage: React.FC = () => {
         {(
           [
             { id: 'monitor', label: 'All Requests', icon: ClipboardList },
-            { id: 'stays', label: 'Check-In & QR Codes', icon: QrCode },
             { id: 'knowledge', label: 'Menu, Timings & About', icon: BookOpen },
-            { id: 'staff_rooms', label: 'Staff & Rooms', icon: Users },
+            { id: 'staff_rooms', label: 'Departments, Staff & Rooms', icon: Users },
           ] as { id: AdminTab; label: string; icon: React.ElementType }[]
         ).map((item) => {
           const Icon = item.icon;
@@ -263,7 +263,7 @@ export const AdminPortalPage: React.FC = () => {
                 className="input-field !w-auto font-semibold"
               >
                 <option value="all">All Departments</option>
-                {ALL_DEPARTMENTS.map((d) => (
+                {departments.map((d) => (
                   <option key={d.code} value={d.code}>
                     {d.label}
                   </option>

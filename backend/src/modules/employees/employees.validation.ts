@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { DEPARTMENT_LIST, ROLES } from '../../constants';
+import { ROLES } from '../../constants';
+import { departmentCodeSchema } from '../departments/departments.validation';
 
 export const createEmployeeBodySchema = z
   .object({
@@ -7,7 +8,7 @@ export const createEmployeeBodySchema = z
     email: z.string().trim().email().max(150),
     password: z.string().min(8, 'Password must be at least 8 characters').max(128),
     role: z.enum([ROLES.ADMIN, ROLES.RECEPTION, ROLES.DEPARTMENT_STAFF]),
-    department: z.enum(DEPARTMENT_LIST as [string, ...string[]]).optional(),
+    department: departmentCodeSchema.optional(),
     phone: z.string().trim().max(30).optional(),
   })
   .refine(
@@ -21,7 +22,7 @@ export const createEmployeeBodySchema = z
 export const updateEmployeeBodySchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   role: z.enum([ROLES.ADMIN, ROLES.RECEPTION, ROLES.DEPARTMENT_STAFF]).optional(),
-  department: z.enum(DEPARTMENT_LIST as [string, ...string[]]).optional(),
+  department: departmentCodeSchema.optional(),
   phone: z.string().trim().max(30).optional(),
   password: z.string().min(8).max(128).optional(),
   isActive: z.boolean().optional(),

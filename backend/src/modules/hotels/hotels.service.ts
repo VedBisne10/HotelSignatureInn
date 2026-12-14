@@ -26,6 +26,29 @@ export const getHotelProfile = async () => {
   return hotel;
 };
 
+/**
+ * Safely resolves the hotel's Reception phone number / front-desk extension for
+ * guardrail messages (even in offline/unmocked test environments).
+ */
+export const getReceptionContactNumber = async (): Promise<string> => {
+  const canQueryHotel =
+    mongoose.connection.readyState === 1 ||
+    'mock' in (HotelModel.findOne as unknown as Record<string, unknown>);
+
+  if (canQueryHotel) {
+    try {
+      const hotel = await HotelModel.findOne({ isActive: true });
+      if (hotel?.phone && hotel.phone.trim().length > 0) {
+        return `${hotel.phone.trim()} (Front Desk Ext. 100)`;
+      }
+    } catch {
+      // Fall back to standard Front Desk extension
+    }
+  }
+
+  return 'Front Desk Ext. 100';
+};
+
 export const updateHotelProfile = async (input: UpdateHotelProfileInput) => {
   const hotel = await getHotelProfile();
   Object.assign(hotel, input);

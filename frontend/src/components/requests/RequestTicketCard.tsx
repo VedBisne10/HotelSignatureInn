@@ -7,7 +7,8 @@ import {
   Play,
   Trash2,
 } from 'lucide-react';
-import { ALL_DEPARTMENTS, DepartmentCode, RequestStatus, ServiceRequest } from '../../types';
+import { useDepartments } from '../../hooks/useDepartments';
+import { DepartmentCode, RequestStatus, ServiceRequest } from '../../types';
 import { DepartmentBadge, PriorityBadge, RequestStatusBadge } from '../common/StatusBadge';
 
 interface RequestTicketCardProps {
@@ -27,6 +28,7 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
   onViewTranscript,
   onDelete,
 }) => {
+  const { departments } = useDepartments();
   const [busy, setBusy] = useState(false);
   const [targetDept, setTargetDept] = useState<DepartmentCode>(request.department);
 
@@ -126,7 +128,7 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
               onChange={(e) => void handleReassignChange(e.target.value as DepartmentCode)}
               className="input-field !w-auto !py-1.5 !px-2.5 !text-xs font-semibold"
             >
-              {ALL_DEPARTMENTS.map((dept) => (
+              {departments.map((dept) => (
                 <option key={dept.code} value={dept.code}>
                   Move → {dept.label}
                 </option>

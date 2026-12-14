@@ -19,9 +19,14 @@ const startServer = async (): Promise<void> => {
       localUrl: `http://localhost:${env.PORT}`,
       lanUrl: lanIp ? `http://${lanIp}:${env.PORT}` : undefined,
       mongoConfigured: env.isMongoConfigured,
-      openRouterConfigured: env.isAiConfigured,
+      openAiConfigured: env.isAiConfigured,
       aiModel: env.aiModel,
     });
+    if (!env.isAiConfigured) {
+      logger.warn(
+        'OPENAI_API_KEY is empty in backend/.env — guest chat messages will fall back to Reception until a valid key is saved.'
+      );
+    }
   });
 };
 

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import {
-  DEPARTMENT_LIST,
+  DEPARTMENT_CODE_REGEX,
   REQUEST_PRIORITY,
   REQUEST_STATUS,
 } from '../../constants';
@@ -49,7 +49,10 @@ const serviceRequestSchema = new Schema<IServiceRequestDocument>(
     },
     department: {
       type: String,
-      enum: DEPARTMENT_LIST,
+      lowercase: true,
+      trim: true,
+      maxlength: 40,
+      match: DEPARTMENT_CODE_REGEX,
       required: true,
       index: true,
     },
@@ -92,7 +95,9 @@ const serviceRequestSchema = new Schema<IServiceRequestDocument>(
     },
     reassignedFrom: {
       type: String,
-      enum: DEPARTMENT_LIST,
+      lowercase: true,
+      trim: true,
+      maxlength: 40,
     },
     reassignedBy: {
       type: Schema.Types.ObjectId,

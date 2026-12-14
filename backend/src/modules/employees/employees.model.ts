@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import mongoose, { Document, Model, Schema } from 'mongoose';
-import { DEPARTMENT_LIST, ROLES } from '../../constants';
+import { DEPARTMENT_CODE_REGEX, ROLES } from '../../constants';
 import { IEmployee } from './employees.types';
 
 export interface IEmployeeDocument extends Omit<IEmployee, '_id'>, Document {
@@ -36,7 +36,10 @@ const employeeSchema = new Schema<IEmployeeDocument>(
     },
     department: {
       type: String,
-      enum: DEPARTMENT_LIST,
+      lowercase: true,
+      trim: true,
+      maxlength: 40,
+      match: DEPARTMENT_CODE_REGEX,
       required: function (this: IEmployeeDocument) {
         return this.role === ROLES.DEPARTMENT_STAFF;
       },

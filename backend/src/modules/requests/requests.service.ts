@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import {
-  DEPARTMENT_LIST,
   DepartmentCode,
   REQUEST_PRIORITY,
   REQUEST_STATUS,
@@ -16,6 +15,7 @@ import {
 } from '../../sockets/socket.server';
 import { StaffJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
+import { getActiveDepartmentsForRouting } from '../departments/departments.service';
 import { IServiceRequestDocument, ServiceRequestModel } from './requests.model';
 import {
   CreateManualRequestInput,
@@ -260,7 +260,10 @@ export const clearServiceRequests = async (options: {
     deletedCount,
   };
 
-  const targetDepts = options.department ? [options.department] : DEPARTMENT_LIST;
+  const activeDepts = await getActiveDepartmentsForRouting();
+  const targetDepts = options.department
+    ? [options.department]
+    : activeDepts.map((d) => d.code);
   for (const dept of targetDepts) {
     emitToDepartment(dept, SOCKET_EVENTS.REQUESTS_CLEARED, payload);
   }

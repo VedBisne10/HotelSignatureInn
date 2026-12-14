@@ -1,4 +1,5 @@
-import { DEPARTMENT_LIST, REQUEST_STATUS } from '../../constants';
+import { REQUEST_STATUS } from '../../constants';
+import { getActiveDepartmentsForRouting } from '../departments/departments.service';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
 import { ServiceRequestModel } from '../requests/requests.model';
 import { RoomModel } from '../rooms/rooms.model';
@@ -15,6 +16,7 @@ export const getOperationsOverview = async (): Promise<OperationsOverview> => {
     completedRequests,
     receptionFallbackOpenCount,
     openDeptAgg,
+    activeDepartments,
   ] = await Promise.all([
     GuestSessionModel.countDocuments({ status: 'active' }),
     RoomModel.countDocuments({ isActive: true, status: 'available' }),
@@ -35,11 +37,12 @@ export const getOperationsOverview = async (): Promise<OperationsOverview> => {
       },
       { $group: { _id: '$department', count: { $sum: 1 } } },
     ]),
+    getActiveDepartmentsForRouting(),
   ]);
 
   const openRequestsByDepartment: Record<string, number> = {};
-  for (const dept of DEPARTMENT_LIST) {
-    openRequestsByDepartment[dept] = 0;
+  for (const dept of activeDepartments) {
+    openRequestsByDepartment[dept.code] = 0;
   }
   for (const row of openDeptAgg) {
     if (row._id) {

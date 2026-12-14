@@ -3,9 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, LockKeyhole, UserPlus } from 'lucide-react';
 import loginHeroImg from '../../assets/images/login-hero.jpg';
 import { useAuth } from '../../context/AuthContext';
+import { useDepartments } from '../../hooks/useDepartments';
 import { extractErrorMessage, publicApi } from '../../services/api';
 import {
-  ALL_DEPARTMENTS,
   ApiSuccessResponse,
   DepartmentCode,
   HealthDiagnostics,
@@ -14,6 +14,7 @@ import {
 
 export const StaffLoginPage: React.FC = () => {
   const { setStaffAuth } = useAuth();
+  const { departments } = useDepartments();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -320,7 +321,7 @@ export const StaffLoginPage: React.FC = () => {
                       onChange={(e) => setDepartment(e.target.value as DepartmentCode)}
                       className="input-field !bg-white"
                     >
-                      {ALL_DEPARTMENTS.map((dept) => (
+                      {departments.map((dept) => (
                         <option key={dept.code} value={dept.code}>
                           {dept.label}
                         </option>

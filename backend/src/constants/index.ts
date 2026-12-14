@@ -7,6 +7,10 @@ export const ROLES = {
 
 export type UserRole = (typeof ROLES)[keyof typeof ROLES];
 
+/**
+ * Core default department slugs (Reception is always preserved as the front-desk fallback).
+ * Administrators can dynamically create, edit, or delete custom departments in MongoDB.
+ */
 export const DEPARTMENTS = {
   HOUSEKEEPING: 'housekeeping',
   RESTAURANT: 'restaurant',
@@ -15,9 +19,43 @@ export const DEPARTMENTS = {
   RECEPTION: 'reception',
 } as const;
 
-export type DepartmentCode = (typeof DEPARTMENTS)[keyof typeof DEPARTMENTS];
+export type DepartmentCode = string;
 
-export const DEPARTMENT_LIST: DepartmentCode[] = Object.values(DEPARTMENTS);
+export const DEPARTMENT_CODE_REGEX = /^[a-z0-9_-]{2,40}$/;
+
+export const DEFAULT_DEPARTMENTS: ReadonlyArray<{
+  code: string;
+  name: string;
+  description: string;
+}> = [
+  {
+    code: DEPARTMENTS.HOUSEKEEPING,
+    name: 'Housekeeping',
+    description: '',
+  },
+  {
+    code: DEPARTMENTS.RESTAURANT,
+    name: 'Restaurant & Room Service',
+    description: '',
+  },
+  {
+    code: DEPARTMENTS.MAINTENANCE,
+    name: 'Maintenance & Engineering',
+    description: '',
+  },
+  {
+    code: DEPARTMENTS.CONCIERGE,
+    name: 'Concierge & Bell Desk',
+    description: '',
+  },
+  {
+    code: DEPARTMENTS.RECEPTION,
+    name: 'Reception & Front Desk',
+    description: '',
+  },
+];
+
+export const DEPARTMENT_LIST: string[] = DEFAULT_DEPARTMENTS.map((d) => d.code);
 
 export const REQUEST_STATUS = {
   PENDING: 'pending',

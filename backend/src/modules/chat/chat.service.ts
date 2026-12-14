@@ -9,7 +9,9 @@ import {
   generateRequestCompletionMessage,
   processGuestChatTurn,
 } from '../ai/ai.service';
+import { sanitizeAndRedactGuestInput } from '../ai/guardrails.service';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
+import { getReceptionContactNumber } from '../hotels/hotels.service';
 import { getFormattedKnowledgeContextForAI } from '../knowledge-base/knowledgebase.service';
 import {
   IServiceRequestDocument,
@@ -85,15 +87,44 @@ export const sendGuestChatMessage = async (
     );
   }
 
+  // Guardrail 1: Per-Room Daily AI Message Quota (Default: 50 messages / 24h per room during testing)
+  const canCountDailyMessages =
+    mongoose.connection.readyState === 1 ||
+    'mock' in (ChatMessageModel.countDocuments as unknown as Record<string, unknown>);
+
+  if (canCountDailyMessages) {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const dailyCount = await ChatMessageModel.countDocuments({
+      stayId: guestAuth.stayId,
+      sender: 'guest',
+      createdAt: { $gte: twentyFourHoursAgo },
+    });
+
+    if (dailyCount >= env.AI_DAILY_MESSAGE_LIMIT_PER_ROOM) {
+      const receptionContact = await getReceptionContactNumber();
+      throw new AppError(
+        `Your room has reached the daily limit of ${env.AI_DAILY_MESSAGE_LIMIT_PER_ROOM} AI Concierge messages. Please contact Reception directly on ${receptionContact} for immediate assistance.`,
+        429,
+        'DAILY_ROOM_AI_LIMIT_REACHED'
+      );
+    }
+  }
+
+  // Guardrail 2 & 6: Redact sensitive payment card / CVV / OTP PII before storing in MongoDB or sending to OpenAI
+  const { sanitizedText, hadPaymentPii } = sanitizeAndRedactGuestInput(rawText);
+
   // Load recent conversation context prior to inserting the new message
   const recentDocs = await ChatMessageModel.find({ stayId: guestAuth.stayId })
     .sort({ createdAt: -1 })
     .limit(8);
 
-  const recentMessages = [...recentDocs].reverse().map((doc) => ({
+  const orderedRecentDocs = [...recentDocs].reverse();
+  const recentMessages = orderedRecentDocs.map((doc) => ({
     sender: doc.sender,
     text: doc.text,
+    intent: doc.intent,
   }));
+  const lastAiDoc = [...orderedRecentDocs].reverse().find((doc) => doc.sender === 'ai');
 
   const guestDisplayName = `${guestAuth.firstName} ${guestAuth.lastName}`.trim();
 
@@ -102,7 +133,7 @@ export const sendGuestChatMessage = async (
     guestMemberId: mongoose.isValidObjectId(guestAuth.sub) ? guestAuth.sub : undefined,
     guestName: guestDisplayName,
     sender: 'guest',
-    text: rawText.trim(),
+    text: sanitizedText,
     detectedLanguage: guestAuth.preferredLanguage || 'en',
   });
 
@@ -110,7 +141,10 @@ export const sendGuestChatMessage = async (
   emitToStay(guestAuth.stayId, SOCKET_EVENTS.CHAT_AI_TYPING, { isTyping: true });
 
   try {
-    const knowledgeContext = await getFormattedKnowledgeContextForAI();
+    const [knowledgeContext, receptionContact] = await Promise.all([
+      getFormattedKnowledgeContextForAI(),
+      getReceptionContactNumber(),
+    ]);
 
     const aiResult = await processGuestChatTurn({
       hotelName: env.HOTEL_NAME,
@@ -118,9 +152,13 @@ export const sendGuestChatMessage = async (
       guestFirstName: guestAuth.firstName,
       guestLastName: guestAuth.lastName,
       preferredLanguage: guestAuth.preferredLanguage,
+      receptionContact,
       knowledgeContext,
       recentMessages,
-      guestMessage: rawText.trim(),
+      lastAiIntent: lastAiDoc?.intent,
+      enforceTwoStepOrderLock: true,
+      hadPaymentPii,
+      guestMessage: sanitizedText,
     });
 
     // Persist updated guest language preference for future completion notifications
@@ -156,7 +194,7 @@ export const sendGuestChatMessage = async (
           guestName: `Mr./Ms. ${guestAuth.lastName} (${guestDisplayName})`,
           department: aiResult.routing.department,
           summaryText: aiResult.routing.formattedRequest,
-          originalGuestText: rawText.trim(),
+          originalGuestText: sanitizedText,
           detectedLanguage: aiResult.detectedLanguage,
           isFallbackToReception: aiResult.routing.isFallbackToReception,
           priority: aiResult.routing.priority,

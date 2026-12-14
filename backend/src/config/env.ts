@@ -2,7 +2,8 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { z } from 'zod';
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+// Always resolve backend/.env relative to this file (works regardless of working directory)
+dotenv.config({ path: path.resolve(__dirname, '../../.env'), override: true });
 
 const INSECURE_DEFAULT_SECRETS = new Set([
   'dev-hotel-signature-inn-jwt-secret-change-in-prod-2026',
@@ -23,18 +24,18 @@ const envSchema = z.object({
   JWT_GUEST_EXPIRES_IN: z.string().default('7d'),
   STAFF_REGISTRATION_CODE: z.string().optional().default(''),
 
-  // OpenRouter AI Module Configuration (Primary: GPT-6 Luna via OpenRouter)
-  OPENROUTER_API_KEY: z.string().optional().default(''),
-  OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
-  OPENROUTER_MODEL: z.string().default('openai/gpt-6-luna'),
-
-  // Legacy fallback compatibility if OPENAI_API_KEY was set with an OpenRouter key
+  // Official OpenAI API Configuration (Primary Model: GPT-6 Luna -> `gpt-6-luna`)
   OPENAI_API_KEY: z.string().optional().default(''),
-  OPENAI_MODEL: z.string().optional().default(''),
+  OPENAI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
+  OPENAI_MODEL: z.string().default('gpt-6-luna'),
+  OPENAI_REASONING_EFFORT: z
+    .enum(['none', 'low', 'medium', 'high'])
+    .default('none'),
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(200),
   AI_CHAT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(15),
+  AI_DAILY_MESSAGE_LIMIT_PER_ROOM: z.coerce.number().int().positive().default(50),
   ENFORCE_HTTPS: z.enum(['true', 'false']).optional().default('false'),
   SERVE_FRONTEND_DIST: z.enum(['true', 'false']).optional().default('false'),
 });
@@ -56,19 +57,21 @@ if (
   process.exit(1);
 }
 
-const resolvedAiApiKey = (
-  parsed.data.OPENROUTER_API_KEY.trim() || parsed.data.OPENAI_API_KEY.trim()
-);
+const resolvedAiApiKey = parsed.data.OPENAI_API_KEY.trim().replace(/^['"]+|['"]+$/g, '');
 
-const resolvedAiModel =
-  parsed.data.OPENROUTER_MODEL.trim() || 'openai/gpt-6-luna';
+// Normalize `openai/gpt-6-luna` -> `gpt-6-luna` automatically for direct OpenAI API calls
+const rawModel = parsed.data.OPENAI_MODEL.trim() || 'gpt-6-luna';
+const resolvedAiModel = rawModel.startsWith('openai/')
+  ? rawModel.slice('openai/'.length)
+  : rawModel;
 
 export const env = {
   ...parsed.data,
-  aiProvider: 'openrouter' as const,
+  aiProvider: 'openai' as const,
   aiApiKey: resolvedAiApiKey,
-  aiBaseUrl: parsed.data.OPENROUTER_BASE_URL.trim(),
+  aiBaseUrl: parsed.data.OPENAI_BASE_URL.trim(),
   aiModel: resolvedAiModel,
+  aiReasoningEffort: parsed.data.OPENAI_REASONING_EFFORT,
   OPENAI_MODEL: resolvedAiModel,
   isProduction: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',

@@ -42,36 +42,36 @@ export const runSeed = async (): Promise<void> => {
     { upsert: true, new: true }
   );
 
-  // 2. All 5 Routing Departments
+  // 2. Initial Routing Departments (No hardcoded item lists — GPT-6 Luna decides purely by intent)
   const departmentSeeds = [
     {
       code: DEPARTMENTS.HOUSEKEEPING,
       name: 'Housekeeping',
-      description: 'Room cleaning, extra towels, pillows, toiletries, laundry, and turn-down service.',
+      description: '',
       contactExtension: '102',
     },
     {
       code: DEPARTMENTS.RESTAURANT,
       name: 'Restaurant & Room Service',
-      description: 'In-room dining orders, beverages, cutlery, breakfast, and restaurant reservations.',
+      description: '',
       contactExtension: '103',
     },
     {
       code: DEPARTMENTS.MAINTENANCE,
       name: 'Maintenance & Engineering',
-      description: 'Air conditioning, plumbing, electrical, TV, Wi-Fi hardware, and room repairs.',
+      description: '',
       contactExtension: '104',
     },
     {
       code: DEPARTMENTS.CONCIERGE,
       name: 'Concierge & Bell Desk',
-      description: 'Luggage assistance, cab/airport transfers, local sightseeing, and wake-up calls.',
+      description: '',
       contactExtension: '105',
     },
     {
       code: DEPARTMENTS.RECEPTION,
       name: 'Reception & Front Desk',
-      description: 'Check-in/out, billing, stay extensions, general inquiries, and escalated/ambiguous requests.',
+      description: '',
       contactExtension: '100',
     },
   ] as const;

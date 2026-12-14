@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatDepartmentLabel } from '../../hooks/useDepartments';
 import { DepartmentCode, RequestPriority, RequestStatus } from '../../types';
 
 export const RequestStatusBadge: React.FC<{ status: RequestStatus }> = ({ status }) => {
@@ -28,17 +29,9 @@ export const RequestStatusBadge: React.FC<{ status: RequestStatus }> = ({ status
 };
 
 export const DepartmentBadge: React.FC<{ department: DepartmentCode }> = ({ department }) => {
-  const labels: Record<DepartmentCode, string> = {
-    housekeeping: 'Housekeeping',
-    restaurant: 'Restaurant',
-    maintenance: 'Maintenance',
-    concierge: 'Concierge',
-    reception: 'Reception',
-  };
-
   return (
     <span className="inline-flex items-center rounded-md border border-[#DFC484] bg-[#FBF5E6] px-2.5 py-0.5 text-xs font-bold text-[#111111]">
-      {labels[department]}
+      {formatDepartmentLabel(department)}
     </span>
   );
 };

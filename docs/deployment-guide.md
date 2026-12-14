@@ -41,9 +41,10 @@ FRONTEND_URL=https://concierge.yourdomain.com
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/hotel_signature_inn?retryWrites=true&w=majority
 JWT_SECRET=<your-64-char-random-secret>
 STAFF_REGISTRATION_CODE=<your-private-staff-invite-code>
-OPENROUTER_API_KEY=sk-or-v1-...
-OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_MODEL=openai/gpt-6-luna
+OPENAI_API_KEY=sk-...
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=gpt-6-luna
+OPENAI_REASONING_EFFORT=none
 ENFORCE_HTTPS=true
 SERVE_FRONTEND_DIST=true
 ```

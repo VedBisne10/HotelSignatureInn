@@ -4,7 +4,7 @@
   "description": "QR-based AI Hotel Guest Management & Department Routing Backend",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --include .env src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "seed": "tsx src/utils/seed.ts",
