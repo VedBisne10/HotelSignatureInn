@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   ClipboardList,
-  QrCode,
   Trash2,
   Users,
 } from 'lucide-react';
