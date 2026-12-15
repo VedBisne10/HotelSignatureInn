@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import { DEPARTMENT_CODE_REGEX, ROLES } from '../../constants';
+import { createMongooseRlsPlugin } from '../../middleware/rlsContext';
 import { IEmployee } from './employees.types';
 
 export interface IEmployeeDocument extends Omit<IEmployee, '_id'>, Document {
@@ -73,6 +74,18 @@ export const hashStaffPassword = async (plainPassword: string): Promise<string> 
   const salt = await bcrypt.genSalt(10);
   return bcrypt.hash(plainPassword, salt);
 };
+
+employeeSchema.plugin(createMongooseRlsPlugin('Employee'));
+
+// Guarantee passwordHash is never serialized even if `+passwordHash` was selected internally
+employeeSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    const obj = ret as unknown as Record<string, unknown>;
+    delete obj.passwordHash;
+    delete obj.__v;
+    return obj;
+  },
+});
 
 export const EmployeeModel: Model<IEmployeeDocument> =
   mongoose.models.Employee || mongoose.model<IEmployeeDocument>('Employee', employeeSchema);

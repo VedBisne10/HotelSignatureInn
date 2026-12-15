@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { SOCKET_EVENTS } from '../../sockets/socket.events';
-import { emitToAdmins, emitToStay } from '../../sockets/socket.server';
+import { emitToAdmins, emitToAllConnected, emitToStay } from '../../sockets/socket.server';
 import { AppError } from '../../utils/apiResponse';
 import { generateGuestQRCode } from '../../utils/generateQR';
 import { generateSecureQrToken } from '../../utils/generateToken';
@@ -80,6 +80,12 @@ export const checkInStay = async (input: CheckInInput, staffId?: string) => {
   }));
 
   const qrCodes = await QRCodeModel.insertMany(qrRecordsToInsert);
+
+  emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
+    section: 'rooms',
+    roomNumber,
+    updatedAt: new Date().toISOString(),
+  });
 
   return {
     stay,
@@ -207,6 +213,11 @@ export const checkOutStay = async (stayId: string, staffId?: string) => {
 
   emitToStay(String(stay._id), SOCKET_EVENTS.STAY_CHECKED_OUT, eventPayload);
   emitToAdmins(SOCKET_EVENTS.STAY_CHECKED_OUT, eventPayload);
+  emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
+    section: 'rooms',
+    roomNumber: stay.roomNumber,
+    updatedAt: now.toISOString(),
+  });
 
   return {
     stay,

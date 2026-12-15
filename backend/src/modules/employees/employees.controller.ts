@@ -1,6 +1,18 @@
 import { Request, Response } from 'express';
 import { asyncHandler, sendSuccess } from '../../utils/apiResponse';
-import { createEmployee, listEmployees, updateEmployee } from './employees.service';
+import {
+  createEmployee,
+  getEmployeeById,
+  listEmployees,
+  updateEmployee,
+} from './employees.service';
+
+export const getOwnEmployeeProfileController = asyncHandler(
+  async (req: Request, res: Response) => {
+    const profile = await getEmployeeById(String(req.staff?.sub));
+    return sendSuccess(res, profile, 'Own staff profile retrieved');
+  }
+);
 
 export const listEmployeesController = asyncHandler(async (req: Request, res: Response) => {
   const role = typeof req.query.role === 'string' ? req.query.role : undefined;

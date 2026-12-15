@@ -18,7 +18,8 @@ export const getOpenAIClient = (): OpenAI | null => {
   if (openAIClient) {
     return openAIClient;
   }
-  if (!env.isOpenAIConfigured) {
+  // Never make real external OpenAI API calls during automated test runs unless a mock client was injected
+  if (env.isTest || !env.isOpenAIConfigured) {
     return null;
   }
 

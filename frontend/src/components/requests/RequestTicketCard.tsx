@@ -82,13 +82,28 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
             <RequestStatusBadge status={request.status} />
             <PriorityBadge priority={request.priority} />
           </div>
-          <span className="text-xs font-semibold text-neutral-500 flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" />
-            {new Date(request.createdAt).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-neutral-500 flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" />
+              {new Date(request.createdAt).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+            {onDelete && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleDeleteClick()}
+                title="Delete this single chat request"
+                aria-label="Delete single chat request"
+                className="btn-danger !py-1 !px-2.5 !text-xs"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Chat
+              </button>
+            )}
+          </div>
         </div>
 
         <p className="text-base font-bold text-[#111111] leading-snug">
@@ -134,19 +149,6 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
                 </option>
               ))}
             </select>
-          )}
-
-          {onDelete && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleDeleteClick()}
-              title="Delete from list"
-              className="btn-danger !py-1.5 !px-3 !text-xs"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </button>
           )}
         </div>
 

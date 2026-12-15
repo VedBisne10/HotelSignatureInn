@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { env } from '../../config/env';
 import { REQUEST_STATUS } from '../../constants';
+import { runWithSystemRls } from '../../middleware/rlsContext';
 import { SOCKET_EVENTS } from '../../sockets/socket.events';
 import { emitToAdmins, emitToStay } from '../../sockets/socket.server';
 import { GuestJwtPayload } from '../../types/auth.types';
@@ -70,6 +71,23 @@ export const clearStayChatTranscript = async (stayId: string) => {
   const payload = { stayId, deletedCount };
   emitToStay(stayId, SOCKET_EVENTS.CHAT_CLEARED, payload);
   emitToAdmins(SOCKET_EVENTS.CHAT_CLEARED, payload);
+
+  return payload;
+};
+
+export const deleteSingleChatMessage = async (messageId: string) => {
+  const deleted = await ChatMessageModel.findByIdAndDelete(messageId);
+  if (!deleted) {
+    throw new AppError('Chat message not found.', 404, 'CHAT_MESSAGE_NOT_FOUND');
+  }
+
+  const payload = {
+    messageId: String(deleted._id),
+    stayId: String(deleted.stayId),
+  };
+
+  emitToStay(payload.stayId, SOCKET_EVENTS.CHAT_MESSAGE_DELETED, payload);
+  emitToAdmins(SOCKET_EVENTS.CHAT_MESSAGE_DELETED, payload);
 
   return payload;
 };
@@ -233,30 +251,31 @@ export const sendGuestChatMessage = async (
  */
 export const notifyGuestOnRequestCompletion = async (
   requestDoc: IServiceRequestDocument
-): Promise<string> => {
-  const completionText = await generateRequestCompletionMessage({
-    hotelName: env.HOTEL_NAME,
-    roomNumber: requestDoc.roomNumber,
-    guestName: requestDoc.guestName,
-    summaryText: requestDoc.summaryText,
-    department: requestDoc.department,
-    targetLanguage: requestDoc.detectedLanguage || 'en',
+): Promise<string> =>
+  runWithSystemRls(async () => {
+    const completionText = await generateRequestCompletionMessage({
+      hotelName: env.HOTEL_NAME,
+      roomNumber: requestDoc.roomNumber,
+      guestName: requestDoc.guestName,
+      summaryText: requestDoc.summaryText,
+      department: requestDoc.department,
+      targetLanguage: requestDoc.detectedLanguage || 'en',
+    });
+
+    const aiCompletionMsg = await ChatMessageModel.create({
+      stayId: requestDoc.stayId,
+      sender: 'ai',
+      text: completionText,
+      detectedLanguage: requestDoc.detectedLanguage || 'en',
+      intent: 'service_request',
+      linkedRequestId: requestDoc._id,
+    });
+
+    emitToStay(
+      String(requestDoc.stayId),
+      SOCKET_EVENTS.CHAT_NEW_MESSAGE,
+      aiCompletionMsg
+    );
+
+    return completionText;
   });
-
-  const aiCompletionMsg = await ChatMessageModel.create({
-    stayId: requestDoc.stayId,
-    sender: 'ai',
-    text: completionText,
-    detectedLanguage: requestDoc.detectedLanguage || 'en',
-    intent: 'service_request',
-    linkedRequestId: requestDoc._id,
-  });
-
-  emitToStay(
-    String(requestDoc.stayId),
-    SOCKET_EVENTS.CHAT_NEW_MESSAGE,
-    aiCompletionMsg
-  );
-
-  return completionText;
-};

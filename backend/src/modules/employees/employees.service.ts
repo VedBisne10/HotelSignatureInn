@@ -15,6 +15,14 @@ const sanitizeEmployee = (doc: IEmployeeDocument) => ({
   createdAt: doc.createdAt,
 });
 
+export const getEmployeeById = async (employeeId: string) => {
+  const doc = await EmployeeModel.findById(employeeId);
+  if (!doc) {
+    throw new AppError('Staff member not found.', 404, 'EMPLOYEE_NOT_FOUND');
+  }
+  return sanitizeEmployee(doc);
+};
+
 export const listEmployees = async (filters: {
   role?: string;
   department?: string;

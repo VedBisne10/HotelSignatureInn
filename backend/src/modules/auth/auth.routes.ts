@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
-import { authRateLimiter } from '../../middleware/rateLimiter';
+import {
+  authRateLimiter,
+  loginBruteForceLimiter,
+  registrationRateLimiter,
+} from '../../middleware/rateLimiter';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
   getMeController,
@@ -20,14 +24,14 @@ const authRouter = Router();
 
 authRouter.post(
   '/staff/register',
-  authRateLimiter,
+  registrationRateLimiter,
   validateRequest({ body: staffRegisterBodySchema }),
   staffRegisterController
 );
 
 authRouter.post(
   '/staff/login',
-  authRateLimiter,
+  loginBruteForceLimiter,
   validateRequest({ body: staffLoginBodySchema }),
   staffLoginController
 );
@@ -41,7 +45,7 @@ authRouter.get(
 
 authRouter.post(
   '/guest/verify',
-  authRateLimiter,
+  loginBruteForceLimiter,
   validateRequest({ body: guestVerifyBodySchema }),
   verifyGuestQrController
 );

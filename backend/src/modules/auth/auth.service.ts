@@ -2,11 +2,13 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { env } from '../../config/env';
 import { DEPARTMENTS, DepartmentCode, ROLES } from '../../constants';
-import { AuthJwtPayload, GuestJwtPayload } from '../../types/auth.types';
+import { runWithSystemRls } from '../../middleware/rlsContext';
+import { AuthJwtPayload, GuestJwtPayload, StaffJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
 import { signGuestToken, signStaffToken } from '../../utils/generateToken';
 import { EmployeeModel, hashStaffPassword } from '../employees/employees.model';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
+import { HotelModel } from '../hotels/hotels.model';
 import { QRCodeModel } from '../qr-codes/qrcodes.model';
 import {
   GuestVerifyInput,
@@ -46,8 +48,9 @@ const verifyRegistrationInviteCode = (providedCode?: string): boolean => {
   return crypto.timingSafeEqual(expectedHash, actualHash);
 };
 
-export const registerStaff = async (input: StaffRegisterInput) => {
-  ensureDatabaseReady();
+export const registerStaff = async (input: StaffRegisterInput) =>
+  runWithSystemRls(async () => {
+    ensureDatabaseReady();
 
   if (env.hasStaffRegistrationCode) {
     if (!input.registrationCode || !verifyRegistrationInviteCode(input.registrationCode)) {
@@ -109,18 +112,19 @@ export const registerStaff = async (input: StaffRegisterInput) => {
 
   return {
     token,
-    user: {
-      id: staffId,
-      name: created.name,
-      email: created.email,
-      role: created.role,
-      department: created.department,
-    },
-  };
-};
+      user: {
+        id: staffId,
+        name: created.name,
+        email: created.email,
+        role: created.role,
+        department: created.department,
+      },
+    };
+  });
 
-export const loginStaff = async ({ email, password }: StaffLoginInput) => {
-  ensureDatabaseReady();
+export const loginStaff = async ({ email, password }: StaffLoginInput) =>
+  runWithSystemRls(async () => {
+    ensureDatabaseReady();
 
   const normalizedEmail = email.trim().toLowerCase();
   const employee = await EmployeeModel.findOne({ email: normalizedEmail }).select('+passwordHash');
@@ -156,18 +160,19 @@ export const loginStaff = async ({ email, password }: StaffLoginInput) => {
 
   return {
     token,
-    user: {
-      id: staffId,
-      name: employee.name,
-      email: employee.email,
-      role: employee.role,
-      department: employee.department,
-    },
-  };
-};
+      user: {
+        id: staffId,
+        name: employee.name,
+        email: employee.email,
+        role: employee.role,
+        department: employee.department,
+      },
+    };
+  });
 
-export const inspectGuestQrToken = async (qrToken: string) => {
-  ensureDatabaseReady();
+export const inspectGuestQrToken = async (qrToken: string) =>
+  runWithSystemRls(async () => {
+    ensureDatabaseReady();
 
   const qrRecord = await QRCodeModel.findOne({ qrToken: qrToken.trim() });
   if (!qrRecord) {
@@ -192,19 +197,35 @@ export const inspectGuestQrToken = async (qrToken: string) => {
     );
   }
 
-  return {
-    valid: true,
-    hotelName: env.HOTEL_NAME,
-    expiresAt: qrRecord.expiresAt,
-  };
-};
+  let resolvedHotelName = env.HOTEL_NAME;
+  const canQueryHotel =
+    mongoose.connection.readyState === 1 ||
+    'mock' in (HotelModel.findOne as unknown as Record<string, unknown>);
+  if (canQueryHotel) {
+    try {
+      const hotel = await HotelModel.findOne({ isActive: true }).select('name');
+      if (hotel?.name?.trim()) {
+        resolvedHotelName = hotel.name.trim();
+      }
+    } catch {
+      // Fall back to configured HOTEL_NAME
+    }
+  }
+
+    return {
+      valid: true,
+      hotelName: resolvedHotelName,
+      expiresAt: qrRecord.expiresAt,
+    };
+  });
 
 export const verifyGuestQrAccess = async ({
   qrToken,
   roomNumber,
   lastName,
-}: GuestVerifyInput) => {
-  ensureDatabaseReady();
+}: GuestVerifyInput) =>
+  runWithSystemRls(async () => {
+    ensureDatabaseReady();
 
   const qrRecord = await QRCodeModel.findOne({ qrToken: qrToken.trim() });
   if (!qrRecord) {
@@ -281,44 +302,73 @@ export const verifyGuestQrAccess = async ({
 
   return {
     token,
-    session: {
-      guestId,
-      stayId,
-      qrToken: qrRecord.qrToken,
-      roomNumber: stay.roomNumber,
-      firstName: matchedMember.firstName,
-      lastName: matchedMember.lastName,
-      preferredLanguage: matchedMember.preferredLanguage,
-      expectedCheckOutAt: stay.expectedCheckOutAt,
-    },
-  };
-};
+      session: {
+        guestId,
+        stayId,
+        qrToken: qrRecord.qrToken,
+        roomNumber: stay.roomNumber,
+        firstName: matchedMember.firstName,
+        lastName: matchedMember.lastName,
+        preferredLanguage: matchedMember.preferredLanguage,
+        expectedCheckOutAt: stay.expectedCheckOutAt,
+      },
+    };
+  });
 
 export const validateActiveGuestSession = async (
   payload: GuestJwtPayload
-): Promise<boolean> => {
-  if (!env.isMongoConfigured && !env.isTest) {
-    return false;
-  }
+): Promise<boolean> =>
+  runWithSystemRls(async () => {
+    if (!env.isMongoConfigured && !env.isTest) {
+      return false;
+    }
 
-  const now = new Date();
-  const [qrExists, stayExists] = await Promise.all([
-    QRCodeModel.exists({
-      qrToken: payload.qrToken,
-      status: 'active',
-      expiresAt: { $gt: now },
-    }),
-    GuestSessionModel.exists({
-      _id: payload.stayId,
-      status: 'active',
-    }),
-  ]);
+    const now = new Date();
+    const [qrExists, stayExists] = await Promise.all([
+      QRCodeModel.exists({
+        qrToken: payload.qrToken,
+        stayId: payload.stayId,
+        status: 'active',
+        expiresAt: { $gt: now },
+      }),
+      GuestSessionModel.exists({
+        _id: payload.stayId,
+        status: 'active',
+      }),
+    ]);
 
-  return Boolean(qrExists && stayExists);
-};
+    return Boolean(qrExists && stayExists);
+  });
 
-export const getAuthenticatedProfile = async (authPayload: AuthJwtPayload) => {
-  ensureDatabaseReady();
+export const validateActiveStaffSession = async (
+  payload: StaffJwtPayload
+): Promise<StaffJwtPayload | null> =>
+  runWithSystemRls(async () => {
+    if (mongoose.connection.readyState !== 1) {
+      return payload;
+    }
+
+    if (!mongoose.isValidObjectId(payload.sub)) {
+      return null;
+    }
+
+    const employee = await EmployeeModel.findById(payload.sub);
+    if (!employee || !employee.isActive) {
+      return null;
+    }
+
+    return {
+      ...payload,
+      role: employee.role,
+      department: employee.department,
+      email: employee.email,
+      name: employee.name,
+    };
+  });
+
+export const getAuthenticatedProfile = async (authPayload: AuthJwtPayload) =>
+  runWithSystemRls(async () => {
+    ensureDatabaseReady();
 
   if (authPayload.tokenType === 'staff') {
     const employee = await EmployeeModel.findById(authPayload.sub);
@@ -350,15 +400,15 @@ export const getAuthenticatedProfile = async (authPayload: AuthJwtPayload) => {
 
   return {
     tokenType: 'guest' as const,
-    session: {
-      guestId: String(member._id),
-      stayId: String(stay._id),
-      qrToken: authPayload.qrToken,
-      roomNumber: stay.roomNumber,
-      firstName: member.firstName,
-      lastName: member.lastName,
-      preferredLanguage: member.preferredLanguage,
-      expectedCheckOutAt: stay.expectedCheckOutAt,
-    },
-  };
-};
+      session: {
+        guestId: String(member._id),
+        stayId: String(stay._id),
+        qrToken: authPayload.qrToken,
+        roomNumber: stay.roomNumber,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        preferredLanguage: member.preferredLanguage,
+        expectedCheckOutAt: stay.expectedCheckOutAt,
+      },
+    };
+  });

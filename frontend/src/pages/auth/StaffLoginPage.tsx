@@ -123,7 +123,7 @@ export const StaffLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#F9F6F0] overflow-hidden">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-transparent overflow-hidden">
       {/* Left Side: Full-Bleed Edge-to-Edge Showcase Image with Subtle Cinema Zoom */}
       <div className="lg:col-span-7 relative h-72 sm:h-96 lg:h-auto lg:min-h-screen bg-[#111111] overflow-hidden">
         <img
@@ -147,7 +147,7 @@ export const StaffLoginPage: React.FC = () => {
       </div>
 
       {/* Right Side: Full-Height Login & Create Account Section with 3D Animated Form Transitions */}
-      <div className="relative lg:col-span-5 flex items-center justify-center px-6 sm:px-12 py-10 lg:min-h-screen bg-[#F9F6F0] lg:border-l-2 border-[#DFC484]">
+      <div className="relative lg:col-span-5 flex items-center justify-center px-6 sm:px-12 py-10 lg:min-h-screen bg-transparent lg:border-l-2 border-[#DFC484]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-gradient-to-bl from-[#F5D061]/25 to-transparent blur-3xl animate-orb-drift"

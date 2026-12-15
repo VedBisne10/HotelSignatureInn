@@ -103,7 +103,7 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
               <div className="flex items-center justify-between w-full mb-3 border-b border-[#E2DACB] pb-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111111]">
                   <Building2 className="h-4 w-4 text-[#C89B3C]" />
-                  Room {qr.roomNumber}
+                  Hotel Signature Inn • Room {qr.roomNumber}
                 </span>
                 <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[11px] font-bold text-[#F5D061]">
                   {qr.status}
@@ -127,8 +127,8 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
                 Room: <strong>{qr.roomNumber}</strong> • Last Name:{' '}
                 <strong>{qr.guestLastName}</strong>
               </div>
-              <div className="text-[11px] font-mono text-neutral-500 mt-1 break-all px-2 print:hidden">
-                {qr.guestChatUrl}
+              <div className="text-[11px] font-medium text-[#9A7018] mt-1 px-2 print:hidden">
+                Scan to open Hotel Signature Inn Concierge
               </div>
 
               {qr.status === 'active' && (

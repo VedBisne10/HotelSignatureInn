@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import { getCurrentRlsActor } from '../../middleware/rlsContext';
 import { IKnowledgeItem } from './knowledgebase.types';
 
 export interface IKnowledgeItemDocument extends Omit<IKnowledgeItem, '_id'>, Document {}
@@ -64,6 +65,16 @@ const knowledgeItemSchema = new Schema<IKnowledgeItemDocument>(
 );
 
 knowledgeItemSchema.index({ category: 1, isActive: 1 });
+knowledgeItemSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    const obj = ret as unknown as Record<string, unknown>;
+    if (getCurrentRlsActor()?.actorType === 'guest') {
+      delete obj.updatedBy;
+    }
+    delete obj.__v;
+    return obj;
+  },
+});
 
 export const KnowledgeItemModel: Model<IKnowledgeItemDocument> =
   mongoose.models.KnowledgeItem ||

@@ -5,17 +5,25 @@ import helmet from 'helmet';
 import path from 'path';
 import { corsOptions } from './config/cors';
 import { env } from './config/env';
-import { registerGuestSessionValidator } from './middleware/authenticate';
+import {
+  registerGuestSessionValidator,
+  registerStaffSessionValidator,
+} from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
-import { apiRateLimiter } from './middleware/rateLimiter';
+import { apiRateLimiter, mutationRateLimiter } from './middleware/rateLimiter';
+import { initRlsContextMiddleware } from './middleware/rlsContext';
 import { sanitizeInput } from './middleware/sanitizeInput';
-import { validateActiveGuestSession } from './modules/auth/auth.service';
+import {
+  validateActiveGuestSession,
+  validateActiveStaffSession,
+} from './modules/auth/auth.service';
 import { notifyGuestOnRequestCompletion } from './modules/chat/chat.service';
 import { registerRequestCompletionNotifier } from './modules/requests/requests.service';
 import apiRouter from './routes';
 
-// Register live checkout / QR revocation check for all Guest JWT requests
+// Register live checkout / QR revocation and staff deactivation checks for all JWT requests
 registerGuestSessionValidator(validateActiveGuestSession);
+registerStaffSessionValidator(validateActiveStaffSession);
 
 // Register AI localized completion notification hook when staff mark a ticket completed
 registerRequestCompletionNotifier(notifyGuestOnRequestCompletion);
@@ -73,8 +81,12 @@ export const createApp = (options?: { enforceHttps?: boolean }): Application => 
   // Strip NoSQL operator injection (`$gt`, `$ne`, etc.), dotted keys, and null bytes
   app.use(sanitizeInput);
 
-  // Global API rate limiting
+  // Initialize per-request MongoDB Row-Level Security (RLS) context
+  app.use(initRlsContextMiddleware);
+
+  // Global API read & mutation rate limiting
   app.use('/api', apiRateLimiter);
+  app.use('/api', mutationRateLimiter);
 
   // API v1 / root routes
   app.use('/api', apiRouter);

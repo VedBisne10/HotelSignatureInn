@@ -2,8 +2,8 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { z } from 'zod';
 
-// Always resolve backend/.env relative to this file (works regardless of working directory)
-dotenv.config({ path: path.resolve(__dirname, '../../.env'), override: true });
+// Always resolve backend/.env relative to this file without overriding explicit runtime vars (e.g. Vitest NODE_ENV=test)
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const INSECURE_DEFAULT_SECRETS = new Set([
   'dev-hotel-signature-inn-jwt-secret-change-in-prod-2026',

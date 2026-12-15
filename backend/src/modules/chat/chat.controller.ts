@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { AppError, asyncHandler, sendSuccess } from '../../utils/apiResponse';
 import {
   clearStayChatTranscript,
+  deleteSingleChatMessage,
   getGuestChatState,
   getStayTranscriptForStaff,
   sendGuestChatMessage,
@@ -38,5 +39,12 @@ export const clearStayTranscriptController = asyncHandler(
   async (req: Request, res: Response) => {
     const result = await clearStayChatTranscript(String(req.params.stayId));
     return sendSuccess(res, result, 'Room chat history cleared');
+  }
+);
+
+export const deleteSingleChatMessageController = asyncHandler(
+  async (req: Request, res: Response) => {
+    const result = await deleteSingleChatMessage(String(req.params.messageId));
+    return sendSuccess(res, result, 'Chat message deleted');
   }
 );

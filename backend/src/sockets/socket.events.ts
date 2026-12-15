@@ -2,6 +2,7 @@ export const SOCKET_EVENTS = {
   CONNECTED_ACK: 'connection:ack',
   CHAT_NEW_MESSAGE: 'chat:new_message',
   CHAT_AI_TYPING: 'chat:ai_typing',
+  CHAT_MESSAGE_DELETED: 'chat:message_deleted',
   CHAT_CLEARED: 'chat:cleared',
   REQUEST_CREATED: 'request:created',
   REQUEST_STATUS_UPDATED: 'request:status_updated',

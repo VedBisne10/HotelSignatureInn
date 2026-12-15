@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
+import { createMongooseRlsPlugin } from '../../middleware/rlsContext';
 import { IGuestMember, IGuestSession } from './guestsessions.types';
 
 export interface IGuestMemberSubdoc extends Omit<IGuestMember, '_id'>, Types.Subdocument {
@@ -116,6 +117,7 @@ const guestSessionSchema = new Schema<IGuestSessionDocument>(
 );
 
 guestSessionSchema.index({ roomNumber: 1, status: 1 });
+guestSessionSchema.plugin(createMongooseRlsPlugin('GuestSession'));
 
 export const GuestSessionModel: Model<IGuestSessionDocument> =
   mongoose.models.GuestSession ||

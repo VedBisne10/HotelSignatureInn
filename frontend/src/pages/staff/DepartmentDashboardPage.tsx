@@ -244,9 +244,13 @@ export const DepartmentDashboardPage: React.FC = () => {
               onDelete={
                 staffUser?.role === 'admin'
                   ? async (requestId) => {
-                      if (!window.confirm('Delete this chat request?')) return;
-                      await staffApi.delete(`/requests/${requestId}`);
-                      setRequests((prev) => prev.filter((r) => r._id !== requestId));
+                      setError(null);
+                      try {
+                        await staffApi.delete(`/requests/${requestId}`);
+                        setRequests((prev) => prev.filter((r) => r._id !== requestId));
+                      } catch (err) {
+                        setError(extractErrorMessage(err, 'Failed to delete request'));
+                      }
                     }
                   : undefined
               }

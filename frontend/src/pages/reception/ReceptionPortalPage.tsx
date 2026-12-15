@@ -19,7 +19,7 @@ import {
 } from '../../utils/soundAlert';
 
 export const ReceptionPortalPage: React.FC = () => {
-  const { staffToken } = useAuth();
+  const { staffToken, staffUser } = useAuth();
   const { socket, isConnected } = useRealtimeSocket(staffToken);
   const { soundEnabled, toggleSound, testSound } = useNotificationSound();
 
@@ -76,20 +76,33 @@ export const ReceptionPortalPage: React.FC = () => {
       setTimeout(() => setLiveBanner(null), 6500);
     };
 
+    const onDeleted = (payload: { requestId: string }) => {
+      setDeskRequests((prev) => prev.filter((r) => r._id !== payload.requestId));
+    };
+
     const onStayCheckedOut = () => setStayRefreshTick((n) => n + 1);
+    const onHotelContentUpdated = (payload: { section?: string }) => {
+      if (payload?.section === 'rooms') {
+        setStayRefreshTick((n) => n + 1);
+      }
+    };
 
     socket.on(SOCKET_EVENTS.REQUEST_CREATED, onCreated);
     socket.on(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, handleTicketEvent);
     socket.on(SOCKET_EVENTS.REQUEST_COMPLETED, handleTicketEvent);
     socket.on(SOCKET_EVENTS.REQUEST_REASSIGNED, handleTicketEvent);
+    socket.on(SOCKET_EVENTS.REQUEST_DELETED, onDeleted);
     socket.on(SOCKET_EVENTS.STAY_CHECKED_OUT, onStayCheckedOut);
+    socket.on(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, onHotelContentUpdated);
 
     return () => {
       socket.off(SOCKET_EVENTS.REQUEST_CREATED, onCreated);
       socket.off(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, handleTicketEvent);
       socket.off(SOCKET_EVENTS.REQUEST_COMPLETED, handleTicketEvent);
       socket.off(SOCKET_EVENTS.REQUEST_REASSIGNED, handleTicketEvent);
+      socket.off(SOCKET_EVENTS.REQUEST_DELETED, onDeleted);
       socket.off(SOCKET_EVENTS.STAY_CHECKED_OUT, onStayCheckedOut);
+      socket.off(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, onHotelContentUpdated);
     };
   }, [socket, soundEnabled]);
 
@@ -108,11 +121,29 @@ export const ReceptionPortalPage: React.FC = () => {
   };
 
   const handleReassign = async (requestId: string, department: DepartmentCode) => {
+    setError(null);
     try {
-      await staffApi.patch(`/requests/${requestId}/reassign`, { department });
-      await loadReceptionQueue();
+      const res = await staffApi.patch<ApiSuccessResponse<ServiceRequest>>(
+        `/requests/${requestId}/reassign`,
+        { department }
+      );
+      setDeskRequests((prev) =>
+        res.data.data.department === 'reception'
+          ? prev.map((r) => (r._id === res.data.data._id ? res.data.data : r))
+          : prev.filter((r) => r._id !== requestId)
+      );
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to reassign request'));
+    }
+  };
+
+  const handleDeleteRequest = async (requestId: string) => {
+    setError(null);
+    try {
+      await staffApi.delete(`/requests/${requestId}`);
+      setDeskRequests((prev) => prev.filter((r) => r._id !== requestId));
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to delete request'));
     }
   };
 
@@ -184,6 +215,7 @@ export const ReceptionPortalPage: React.FC = () => {
               onViewTranscript={(stayId, roomNumber) =>
                 setTranscriptModal({ stayId, roomNumber })
               }
+              onDelete={staffUser?.role === 'admin' ? handleDeleteRequest : undefined}
             />
           ))}
         </div>

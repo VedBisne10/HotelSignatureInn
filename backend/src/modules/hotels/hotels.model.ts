@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import { getCurrentRlsActor } from '../../middleware/rlsContext';
 import { IHotel, IHotelTiming, IMenuImage } from './hotels.types';
 
 export interface IHotelDocument extends Omit<IHotel, '_id'>, Document {}
@@ -67,6 +68,16 @@ const hotelSchema = new Schema<IHotelDocument>(
       trim: true,
       maxlength: 8,
     },
+    totalFloors: {
+      type: Number,
+      min: 1,
+      max: 100,
+    },
+    totalRooms: {
+      type: Number,
+      min: 1,
+      max: 2000,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -107,6 +118,16 @@ const menuImageSchema = new Schema<IMenuImageDocument>(
 );
 
 menuImageSchema.index({ isActive: 1, sortOrder: 1, createdAt: 1 });
+menuImageSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    const obj = ret as unknown as Record<string, unknown>;
+    if (getCurrentRlsActor()?.actorType === 'guest') {
+      delete obj.uploadedBy;
+    }
+    delete obj.__v;
+    return obj;
+  },
+});
 
 const hotelTimingSchema = new Schema<IHotelTimingDocument>(
   {
@@ -153,6 +174,16 @@ const hotelTimingSchema = new Schema<IHotelTimingDocument>(
 );
 
 hotelTimingSchema.index({ isActive: 1, sortOrder: 1, createdAt: 1 });
+hotelTimingSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    const obj = ret as unknown as Record<string, unknown>;
+    if (getCurrentRlsActor()?.actorType === 'guest') {
+      delete obj.updatedBy;
+    }
+    delete obj.__v;
+    return obj;
+  },
+});
 
 export const HotelModel: Model<IHotelDocument> =
   mongoose.models.Hotel || mongoose.model<IHotelDocument>('Hotel', hotelSchema);

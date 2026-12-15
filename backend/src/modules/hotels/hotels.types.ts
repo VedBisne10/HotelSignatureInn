@@ -13,6 +13,8 @@ export interface IHotel {
   checkInTime: string;
   checkOutTime: string;
   defaultCurrency: string;
+  totalFloors?: number;
+  totalRooms?: number;
   isActive: boolean;
   createdAt?: Date;
   updatedAt?: Date;

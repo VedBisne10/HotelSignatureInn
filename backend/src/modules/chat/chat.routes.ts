@@ -6,11 +6,16 @@ import { aiChatRateLimiter } from '../../middleware/rateLimiter';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
   clearStayTranscriptController,
+  deleteSingleChatMessageController,
   getGuestChatHistoryController,
   getStayTranscriptController,
   sendGuestChatMessageController,
 } from './chat.controller';
-import { sendChatMessageBodySchema, stayChatParamsSchema } from './chat.validation';
+import {
+  chatMessageIdParamsSchema,
+  sendChatMessageBodySchema,
+  stayChatParamsSchema,
+} from './chat.validation';
 
 const chatRouter = Router();
 
@@ -22,6 +27,14 @@ chatRouter.post(
   aiChatRateLimiter,
   validateRequest({ body: sendChatMessageBodySchema }),
   sendGuestChatMessageController
+);
+
+chatRouter.delete(
+  '/message/:messageId',
+  authenticateStaff,
+  authorizeRoles(ROLES.ADMIN),
+  validateRequest({ params: chatMessageIdParamsSchema }),
+  deleteSingleChatMessageController
 );
 
 chatRouter.get(

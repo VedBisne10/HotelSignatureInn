@@ -142,7 +142,6 @@ export const AdminPortalPage: React.FC = () => {
   };
 
   const handleDeleteRequest = async (requestId: string) => {
-    if (!window.confirm('Delete this chat request from the dashboard?')) return;
     setError(null);
     try {
       await staffApi.delete(`/requests/${requestId}`);

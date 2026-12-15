@@ -5,12 +5,16 @@ import { authorizeRoles } from '../../middleware/authorize';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
   createRoomController,
+  deleteRoomController,
+  getRoomLayoutController,
   listRoomsController,
+  saveRoomLayoutController,
   updateRoomController,
 } from './rooms.controller';
 import {
   createRoomBodySchema,
   roomIdParamsSchema,
+  saveRoomLayoutBodySchema,
   updateRoomBodySchema,
 } from './rooms.validation';
 
@@ -22,6 +26,19 @@ roomsRouter.get(
   '/',
   authorizeRoles(ROLES.ADMIN, ROLES.RECEPTION),
   listRoomsController
+);
+
+roomsRouter.get(
+  '/layout',
+  authorizeRoles(ROLES.ADMIN, ROLES.RECEPTION),
+  getRoomLayoutController
+);
+
+roomsRouter.put(
+  '/layout',
+  authorizeRoles(ROLES.ADMIN),
+  validateRequest({ body: saveRoomLayoutBodySchema }),
+  saveRoomLayoutController
 );
 
 roomsRouter.post(
@@ -36,6 +53,13 @@ roomsRouter.patch(
   authorizeRoles(ROLES.ADMIN, ROLES.RECEPTION),
   validateRequest({ params: roomIdParamsSchema, body: updateRoomBodySchema }),
   updateRoomController
+);
+
+roomsRouter.delete(
+  '/:roomId',
+  authorizeRoles(ROLES.ADMIN),
+  validateRequest({ params: roomIdParamsSchema }),
+  deleteRoomController
 );
 
 export default roomsRouter;

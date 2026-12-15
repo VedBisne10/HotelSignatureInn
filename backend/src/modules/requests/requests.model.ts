@@ -5,6 +5,7 @@ import {
   REQUEST_PRIORITY,
   REQUEST_STATUS,
 } from '../../constants';
+import { createMongooseRlsPlugin, getCurrentRlsActor } from '../../middleware/rlsContext';
 import { IServiceRequest } from './requests.types';
 
 export interface IServiceRequestDocument extends Omit<IServiceRequest, '_id'>, Document {}
@@ -120,6 +121,22 @@ const serviceRequestSchema = new Schema<IServiceRequestDocument>(
 );
 
 serviceRequestSchema.index({ department: 1, status: 1, createdAt: -1 });
+serviceRequestSchema.plugin(createMongooseRlsPlugin('ServiceRequest'));
+
+// Hide internal staff assignment ObjectIds when serializing tickets for a Guest caller
+serviceRequestSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    const obj = ret as unknown as Record<string, unknown>;
+    const actor = getCurrentRlsActor();
+    if (actor?.actorType === 'guest') {
+      delete obj.assignedTo;
+      delete obj.reassignedBy;
+      delete obj.completedBy;
+    }
+    delete obj.__v;
+    return obj;
+  },
+});
 
 export const ServiceRequestModel: Model<IServiceRequestDocument> =
   mongoose.models.ServiceRequest ||

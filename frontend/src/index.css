@@ -15,9 +15,37 @@
 }
 
 body {
+  position: relative;
   background-color: var(--bg-offwhite);
   color: var(--black-main);
   overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #F9F6F0;
+  background-image: url('./assets/images/floral-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.bg-floral-overlay {
+  background-color: #F9F6F0;
+  background-image: url('./assets/images/floral-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+@media print {
+  body::before {
+    display: none;
+  }
 }
 
 /* =========================================================================
@@ -206,7 +234,7 @@ body {
 }
 
 .card-surface {
-  background-color: #FFFFFF;
+  background-color: rgba(255, 255, 255, 0.94);
   border: 1px solid #E2DACB;
   border-radius: 1.25rem;
   box-shadow:
@@ -220,14 +248,13 @@ body {
 }
 
 .card-3d-hover {
-  transform-style: preserve-3d;
   will-change: transform;
 }
 .card-3d-hover:hover {
-  transform: perspective(1000px) translateY(-5px) rotateX(1.5deg);
+  transform: translateY(-4px);
   border-color: #DFC484;
   box-shadow:
-    0 22px 42px -14px rgba(17, 17, 17, 0.16),
+    0 20px 38px -14px rgba(17, 17, 17, 0.16),
     0 8px 18px -8px rgba(200, 155, 60, 0.24),
     inset 0 1px 0 #FFFFFF;
 }
@@ -417,8 +444,81 @@ body {
   }
 }
 
+.font-calligraphy {
+  font-family: 'Great Vibes', 'Brush Script MT', 'Segoe Script', cursive;
+}
+
+@keyframes welcomeScriptLead3D {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: perspective(1200px) translate3d(0, 26px, -60px) rotateX(20deg) rotateY(-8deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: perspective(1200px) translate3d(0, 0, 24px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes welcomeCalligraphyHero3D {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: perspective(1200px) translate3d(0, 38px, -90px) rotateX(22deg) rotateY(8deg) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: perspective(1200px) translate3d(0, -4px, 42px) rotateX(-3deg) rotateY(-2deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: perspective(1200px) translate3d(0, 0, 28px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes welcomeGoldRuleExpand {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes welcomeProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 .animate-fade-up-3d {
   animation: fadeUp3D 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-welcome-lead-3d {
+  animation: welcomeScriptLead3D 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-welcome-hero-3d {
+  animation: welcomeCalligraphyHero3D 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.animate-welcome-rule {
+  transform-origin: center;
+  animation: welcomeGoldRuleExpand 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+.animate-welcome-progress {
+  transform-origin: left;
+  animation: welcomeProgressFill 3.2s linear forwards;
 }
 
 .animate-pop-in-3d {
@@ -500,6 +600,10 @@ body {
   .animate-chat-guest,
   .animate-chat-ai,
   .animate-hero-zoom,
+  .animate-welcome-lead-3d,
+  .animate-welcome-hero-3d,
+  .animate-welcome-rule,
+  .animate-welcome-progress,
   .typing-dot {
     animation: none !important;
   }

@@ -205,6 +205,12 @@ export interface RoomRecord {
   isActive: boolean;
 }
 
+export interface RoomLayoutConfig {
+  totalFloors: number;
+  totalRooms: number;
+  rooms: RoomRecord[];
+}
+
 export interface OperationsOverview {
   activeStaysCount: number;
   rooms: {

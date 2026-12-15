@@ -3,6 +3,7 @@ import { env } from '../../config/env';
 import { ROLES } from '../../constants';
 import { authenticateStaff } from '../../middleware/authenticate';
 import { authorizeRoles } from '../../middleware/authorize';
+import { aiChatRateLimiter } from '../../middleware/rateLimiter';
 import { validateRequest } from '../../middleware/validateRequest';
 import { asyncHandler, sendSuccess } from '../../utils/apiResponse';
 import { getFormattedKnowledgeContextForAI } from '../knowledge-base/knowledgebase.service';
@@ -32,6 +33,7 @@ aiRouter.post(
   '/preview',
   authenticateStaff,
   authorizeRoles(ROLES.ADMIN, ROLES.RECEPTION),
+  aiChatRateLimiter,
   validateRequest({ body: aiPreviewRoutingBodySchema }),
   previewAiRoutingController
 );

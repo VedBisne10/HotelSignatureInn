@@ -118,7 +118,7 @@ const SystemLandingPage: React.FC = () => {
       : '/login';
 
   return (
-    <div className="relative min-h-screen bg-[#F9F6F0] text-[#111111] flex flex-col justify-between overflow-hidden">
+    <div className="relative min-h-screen bg-transparent text-[#111111] flex flex-col justify-between overflow-hidden">
       {/* Subtle 3D Ambient Floating Gold & Cream Glow Accents */}
       <div
         aria-hidden="true"
@@ -399,7 +399,7 @@ const SystemLandingPage: React.FC = () => {
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-[#E2DACB] bg-white px-6 py-4 text-center text-xs text-neutral-600">
+      <footer className="relative z-10 border-t border-[#E2DACB] bg-white/85 backdrop-blur-md px-6 py-4 text-center text-xs text-neutral-600">
         Hotel Signature Inn — Guest Concierge & Department Routing System
       </footer>
     </div>

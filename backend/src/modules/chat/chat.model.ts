@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import { createMongooseRlsPlugin } from '../../middleware/rlsContext';
 import { IChatMessage } from './chat.types';
 
 export interface IChatMessageDocument extends Omit<IChatMessage, '_id'>, Document {}
@@ -54,6 +55,7 @@ const chatMessageSchema = new Schema<IChatMessageDocument>(
 );
 
 chatMessageSchema.index({ stayId: 1, createdAt: 1 });
+chatMessageSchema.plugin(createMongooseRlsPlugin('ChatMessage'));
 
 export const ChatMessageModel: Model<IChatMessageDocument> =
   mongoose.models.ChatMessage ||

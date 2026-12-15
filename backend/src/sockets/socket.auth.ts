@@ -1,5 +1,8 @@
 import { Socket } from 'socket.io';
-import { validateActiveGuestSession } from '../modules/auth/auth.service';
+import {
+  validateActiveGuestSession,
+  validateActiveStaffSession,
+} from '../modules/auth/auth.service';
 import { AuthJwtPayload } from '../types/auth.types';
 import { verifyAuthToken } from '../utils/generateToken';
 
@@ -34,9 +37,15 @@ export const socketAuthMiddleware = async (
       if (!isActive) {
         return next(new Error('GUEST_SESSION_REVOKED: Stay has been checked out or QR revoked'));
       }
+      socket.data.auth = decoded;
+    } else {
+      const activeStaff = await validateActiveStaffSession(decoded);
+      if (!activeStaff) {
+        return next(new Error('STAFF_ACCOUNT_INACTIVE: Staff account is deactivated'));
+      }
+      socket.data.auth = activeStaff;
     }
 
-    socket.data.auth = decoded;
     return next();
   } catch {
     return next(new Error('UNAUTHORIZED: Invalid or expired token'));

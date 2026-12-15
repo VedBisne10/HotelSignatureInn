@@ -3,7 +3,10 @@ import {
   Building,
   CheckCircle2,
   DoorClosed,
+  Layers,
   Plus,
+  Save,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
@@ -14,15 +17,32 @@ import { extractErrorMessage, staffApi } from '../../services/api';
 import {
   ApiSuccessResponse,
   DepartmentCode,
+  RoomLayoutConfig,
   RoomRecord,
   StaffUser,
 } from '../../types';
+
+interface DraftRoomSlot {
+  key: string;
+  roomNumber: string;
+  floor: number;
+  roomType: 'standard' | 'deluxe' | 'suite' | 'executive';
+  status: 'available' | 'occupied' | 'maintenance';
+}
+
+const makeRoomNumberForFloor = (
+  floorNum: number,
+  indexOnFloor: number,
+  series: '1000' | '100'
+): string => {
+  const multiplier = series === '1000' ? 1000 : 100;
+  return String(floorNum * multiplier + indexOnFloor);
+};
 
 export const StaffAndRoomsTab: React.FC = () => {
   const { departments, reloadDepartments } = useDepartments();
 
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
-  const [rooms, setRooms] = useState<RoomRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -40,26 +60,39 @@ export const StaffAndRoomsTab: React.FC = () => {
   );
   const [department, setDepartment] = useState<DepartmentCode>('housekeeping');
 
-  // Room creation form
-  const [roomNumber, setRoomNumber] = useState('');
-  const [floor, setFloor] = useState(1);
-  const [roomType, setRoomType] = useState<'standard' | 'deluxe' | 'suite' | 'executive'>(
-    'deluxe'
-  );
+  // Hotel Floors & Rooms Layout Configuration
+  const [totalFloors, setTotalFloors] = useState(3);
+  const [totalRoomsInput, setTotalRoomsInput] = useState(6);
+  const [numberingSeries, setNumberingSeries] = useState<'1000' | '100'>('1000');
+  const [draftRooms, setDraftRooms] = useState<DraftRoomSlot[]>([]);
+  const [savingLayout, setSavingLayout] = useState(false);
 
   const flashSuccess = (msg: string) => {
     setSuccessMsg(msg);
-    setTimeout(() => setSuccessMsg(null), 3000);
+    setTimeout(() => setSuccessMsg(null), 3500);
   };
+
+  const toDraftSlots = (list: RoomRecord[]): DraftRoomSlot[] =>
+    list.map((r, idx) => ({
+      key: r._id || `${r.floor}-${r.roomNumber}-${idx}`,
+      roomNumber: r.roomNumber,
+      floor: r.floor,
+      roomType: r.roomType,
+      status: r.status,
+    }));
 
   const loadData = useCallback(async () => {
     try {
-      const [staffRes, roomsRes] = await Promise.all([
+      const [staffRes, layoutRes] = await Promise.all([
         staffApi.get<ApiSuccessResponse<StaffUser[]>>('/employees?includeInactive=true'),
-        staffApi.get<ApiSuccessResponse<RoomRecord[]>>('/rooms'),
+        staffApi.get<ApiSuccessResponse<RoomLayoutConfig>>('/rooms/layout'),
       ]);
       setStaffList(staffRes.data.data);
-      setRooms(roomsRes.data.data);
+      const layout = layoutRes.data.data;
+      const loadedRooms = toDraftSlots(layout.rooms);
+      setDraftRooms(loadedRooms);
+      setTotalFloors(Math.max(1, layout.totalFloors || 1));
+      setTotalRoomsInput(Math.max(1, layout.totalRooms || loadedRooms.length || 1));
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load staff and rooms'));
     }
@@ -145,20 +178,134 @@ export const StaffAndRoomsTab: React.FC = () => {
     }
   };
 
-  const handleCreateRoom = async (e: React.FormEvent) => {
+  const handleGenerateFloorRoomFields = () => {
+    setError(null);
+    const floorsCount = Math.max(1, Math.min(100, Number(totalFloors) || 1));
+    const roomsCount = Math.max(floorsCount, Math.min(2000, Number(totalRoomsInput) || floorsCount));
+    setTotalFloors(floorsCount);
+    setTotalRoomsInput(roomsCount);
+
+    // Keep any actively occupied rooms intact on their floors so live stays are preserved
+    const occupiedExisting = draftRooms.filter((r) => r.status === 'occupied');
+    const usedNumbers = new Set(occupiedExisting.map((r) => r.roomNumber.trim().toLowerCase()));
+
+    const basePerFloor = Math.floor(roomsCount / floorsCount);
+    const remainder = roomsCount % floorsCount;
+    const generated: DraftRoomSlot[] = [];
+
+    for (let f = 1; f <= floorsCount; f++) {
+      const targetForFloor = basePerFloor + (f <= remainder ? 1 : 0);
+      const occupiedOnFloor = occupiedExisting.filter((r) => r.floor === f);
+      generated.push(...occupiedOnFloor);
+
+      let seq = 1;
+      for (let count = occupiedOnFloor.length; count < targetForFloor; count++) {
+        let candidate = makeRoomNumberForFloor(f, seq, numberingSeries);
+        while (usedNumbers.has(candidate.toLowerCase())) {
+          seq++;
+          candidate = makeRoomNumberForFloor(f, seq, numberingSeries);
+        }
+        usedNumbers.add(candidate.toLowerCase());
+        seq++;
+
+        const existingMatch = draftRooms.find(
+          (r) => r.roomNumber.trim().toLowerCase() === candidate.toLowerCase()
+        );
+
+        generated.push({
+          key: `gen-${f}-${candidate}-${Math.random().toString(36).slice(2, 7)}`,
+          roomNumber: candidate,
+          floor: f,
+          roomType: existingMatch?.roomType || 'deluxe',
+          status: 'available',
+        });
+      }
+    }
+
+    // Also retain any occupied room sitting on a floor > floorsCount so no active guest is orphaned
+    const extraOccupied = occupiedExisting.filter((r) => r.floor > floorsCount || r.floor < 1);
+    generated.push(...extraOccupied);
+
+    setDraftRooms(generated);
+    setTotalRoomsInput(generated.length);
+  };
+
+  const handleAddRoomOnFloor = (floorNumber: number) => {
+    const usedNumbers = new Set(draftRooms.map((r) => r.roomNumber.trim().toLowerCase()));
+    let seq = draftRooms.filter((r) => r.floor === floorNumber).length + 1;
+    let candidate = makeRoomNumberForFloor(floorNumber, seq, numberingSeries);
+    while (usedNumbers.has(candidate.toLowerCase())) {
+      seq++;
+      candidate = makeRoomNumberForFloor(floorNumber, seq, numberingSeries);
+    }
+
+    const updated = [
+      ...draftRooms,
+      {
+        key: `add-${floorNumber}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        roomNumber: candidate,
+        floor: floorNumber,
+        roomType: 'deluxe' as const,
+        status: 'available' as const,
+      },
+    ];
+    setDraftRooms(updated);
+    setTotalRoomsInput(updated.length);
+  };
+
+  const handleRoomSlotChange = (
+    key: string,
+    patch: Partial<Pick<DraftRoomSlot, 'roomNumber' | 'roomType'>>
+  ) => {
+    setDraftRooms((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  };
+
+  const handleRemoveRoomSlot = (key: string) => {
+    setDraftRooms((prev) => {
+      const next = prev.filter((r) => r.key !== key);
+      setTotalRoomsInput(next.length);
+      return next;
+    });
+  };
+
+  const handleSaveRoomLayout = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (draftRooms.length === 0) {
+      setError('Please generate or add at least one room before saving.');
+      return;
+    }
+
+    const emptyRoom = draftRooms.find((r) => !r.roomNumber.trim());
+    if (emptyRoom) {
+      setError(`Every room slot on Floor ${emptyRoom.floor} must have a room number.`);
+      return;
+    }
+
+    setSavingLayout(true);
     try {
-      await staffApi.post('/rooms', {
-        roomNumber: roomNumber.trim(),
-        floor: Number(floor),
-        roomType,
+      const res = await staffApi.put<ApiSuccessResponse<RoomLayoutConfig>>('/rooms/layout', {
+        totalFloors: Math.max(1, Number(totalFloors) || 1),
+        totalRooms: draftRooms.length,
+        rooms: draftRooms.map((r) => ({
+          roomNumber: r.roomNumber.trim(),
+          floor: r.floor,
+          roomType: r.roomType,
+          capacity: 2,
+        })),
       });
-      setRoomNumber('');
-      await loadData();
-      flashSuccess(`Room ${roomNumber.trim()} added.`);
+      const saved = res.data.data;
+      setDraftRooms(toDraftSlots(saved.rooms));
+      setTotalFloors(saved.totalFloors);
+      setTotalRoomsInput(saved.rooms.length);
+      flashSuccess(
+        `Saved ${saved.totalFloors} floor(s) and ${saved.rooms.length} room(s). Reception's floor & room grid is now updated live!`
+      );
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to add room'));
+      setError(extractErrorMessage(err, 'Failed to save hotel floors and rooms'));
+    } finally {
+      setSavingLayout(false);
     }
   };
 
@@ -383,75 +530,211 @@ export const StaffAndRoomsTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. Rooms Inventory */}
-      <div className="card-surface p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DACB] pb-3.5">
-          <div className="flex items-center gap-2">
-            <DoorClosed className="h-5 w-5 text-[#C89B3C]" />
-            <h3 className="font-serif text-lg font-bold text-[#111111]">
-              Hotel Rooms ({rooms.length})
-            </h3>
+      {/* 3. Hotel Floors & Rooms Configuration */}
+      <form
+        onSubmit={(e) => void handleSaveRoomLayout(e)}
+        className="card-surface p-6 space-y-5 border-t-4 border-t-[#C89B3C]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DACB] pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
+              <DoorClosed className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-serif text-lg font-bold text-[#111111]">
+                Hotel Floors & Rooms Setup
+              </h3>
+              <p className="text-xs text-neutral-600">
+                Set total floors, total rooms, and room numbers per floor (e.g. 1001, 1002, 1003).
+                Reception picks floors and rooms directly from this layout.
+              </p>
+            </div>
           </div>
 
-          <form onSubmit={(e) => void handleCreateRoom(e)} className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              required
-              placeholder="Room # (e.g. 204)"
-              value={roomNumber}
-              onChange={(e) => setRoomNumber(e.target.value)}
-              className="input-field !w-36 !py-1.5"
-            />
-            <input
-              type="number"
-              min={0}
-              max={100}
-              placeholder="Floor"
-              value={floor}
-              onChange={(e) => setFloor(Number(e.target.value))}
-              className="input-field !w-20 !py-1.5"
-            />
-            <select
-              value={roomType}
-              onChange={(e) =>
-                setRoomType(e.target.value as 'standard' | 'deluxe' | 'suite' | 'executive')
-              }
-              className="input-field !w-auto !py-1.5"
-            >
-              <option value="standard">Standard</option>
-              <option value="deluxe">Deluxe</option>
-              <option value="executive">Executive</option>
-              <option value="suite">Suite</option>
-            </select>
-            <button type="submit" className="btn-black !py-1.5 !px-4 !text-xs">
-              + Add Room
-            </button>
-          </form>
+          <button
+            type="submit"
+            disabled={savingLayout}
+            className="btn-gold !py-2.5 !px-5 !text-xs"
+          >
+            <Save className="h-4 w-4" />
+            {savingLayout ? 'Saving Layout...' : 'Save All Floors & Rooms'}
+          </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-          {rooms.map((room) => (
-            <div
-              key={room._id}
-              className="rounded-xl border border-[#E2DACB] bg-[#F9F6F0] p-3.5 text-center"
+        {/* Hotel Summary Fields: Number of Floors & Total Number of Rooms */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 rounded-2xl border border-[#DFC484] bg-[#FBF5E6]/70 p-4 items-end">
+          <div>
+            <label className="block text-xs font-bold text-[#111111] mb-1">
+              Number of Floors in Hotel *
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              required
+              value={totalFloors}
+              onChange={(e) => setTotalFloors(Math.max(1, Number(e.target.value) || 1))}
+              className="input-field !bg-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#111111] mb-1">
+              Total Number of Rooms in Hotel *
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={2000}
+              required
+              value={totalRoomsInput}
+              onChange={(e) => setTotalRoomsInput(Math.max(1, Number(e.target.value) || 1))}
+              className="input-field !bg-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#111111] mb-1">
+              Room Numbering Pattern
+            </label>
+            <select
+              value={numberingSeries}
+              onChange={(e) => setNumberingSeries(e.target.value as '1000' | '100')}
+              className="input-field !bg-white"
             >
-              <div className="text-sm font-bold text-[#111111]">Room {room.roomNumber}</div>
-              <div className="text-[11px] font-medium capitalize text-neutral-600">
-                {room.roomType}
-              </div>
-              <span
-                className={`mt-2 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                  room.status === 'occupied'
-                    ? 'bg-[#111111] text-[#F5D061]'
-                    : 'bg-emerald-100 text-emerald-900'
-                }`}
-              >
-                {room.status}
-              </span>
-            </div>
-          ))}
+              <option value="1000">1001, 1002, 1003... (1000-series)</option>
+              <option value="100">101, 102, 103... (100-series)</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGenerateFloorRoomFields}
+            className="btn-black w-full !py-2.5 !text-xs"
+          >
+            <Sparkles className="h-4 w-4 text-[#C89B3C]" />
+            Generate Room Fields
+          </button>
         </div>
-      </div>
+
+        {/* Per-Floor Editable Room Fields */}
+        <div className="space-y-4">
+          {Array.from(
+            {
+              length: Math.max(
+                totalFloors,
+                draftRooms.reduce((m, r) => Math.max(m, r.floor), 1)
+              ),
+            },
+            (_, i) => i + 1
+          ).map((floorNum) => {
+            const floorRooms = draftRooms.filter((r) => r.floor === floorNum);
+            return (
+              <div
+                key={floorNum}
+                className="rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DACB] pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#111111] px-2.5 py-1 text-xs font-bold text-[#F5D061]">
+                      <Layers className="h-3.5 w-3.5 text-[#C89B3C]" />
+                      Floor {floorNum}
+                    </span>
+                    <span className="text-xs font-semibold text-neutral-700">
+                      {floorRooms.length} {floorRooms.length === 1 ? 'room' : 'rooms'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAddRoomOnFloor(floorNum)}
+                    className="btn-outline !py-1 !px-3 !text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Room to Floor {floorNum}
+                  </button>
+                </div>
+
+                {floorRooms.length === 0 ? (
+                  <p className="text-xs text-neutral-600 py-2">
+                    No room fields on Floor {floorNum} yet. Click{' '}
+                    <strong>Add Room to Floor {floorNum}</strong> or use{' '}
+                    <strong>Generate Room Fields</strong> above.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                    {floorRooms.map((room, idx) => (
+                      <div
+                        key={room.key}
+                        className="rounded-xl border border-[#DFC484] bg-white p-2.5 space-y-2 shadow-sm"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-[11px] font-bold text-neutral-500">
+                            Room #{idx + 1}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                room.status === 'occupied'
+                                  ? 'bg-[#111111] text-[#F5D061]'
+                                  : 'bg-emerald-100 text-emerald-900'
+                              }`}
+                            >
+                              {room.status}
+                            </span>
+                            {room.status !== 'occupied' && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveRoomSlot(room.key)}
+                                title="Remove room field"
+                                className="rounded p-0.5 text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            required
+                            disabled={room.status === 'occupied'}
+                            placeholder="e.g. 1001"
+                            value={room.roomNumber}
+                            onChange={(e) =>
+                              handleRoomSlotChange(room.key, { roomNumber: e.target.value })
+                            }
+                            className="input-field !py-1.5 !px-2.5 !text-xs font-bold disabled:opacity-60"
+                          />
+                          <select
+                            value={room.roomType}
+                            onChange={(e) =>
+                              handleRoomSlotChange(room.key, {
+                                roomType: e.target.value as
+                                  | 'standard'
+                                  | 'deluxe'
+                                  | 'suite'
+                                  | 'executive',
+                              })
+                            }
+                            className="input-field !py-1.5 !px-2 !text-xs"
+                          >
+                            <option value="standard">Standard</option>
+                            <option value="deluxe">Deluxe</option>
+                            <option value="executive">Executive</option>
+                            <option value="suite">Suite</option>
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </form>
     </div>
   );
 };

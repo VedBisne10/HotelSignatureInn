@@ -179,14 +179,14 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[#F9F6F0] text-[#111111] flex flex-col md:flex-row">
+    <div className="min-h-screen bg-transparent text-[#111111] flex flex-col md:flex-row">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 md:h-screen md:sticky md:top-0 bg-white border-r-2 border-[#E2DACB] p-5 shadow-sm print:hidden">
+      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 md:h-screen md:sticky md:top-0 bg-white/88 backdrop-blur-md border-r-2 border-[#E2DACB] p-5 shadow-sm print:hidden">
         <div className="w-full">{renderSidebarContent()}</div>
       </aside>
 
       {/* Mobile Top Bar */}
-      <div className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-white border-b border-[#E2DACB] px-4 py-3 print:hidden">
+      <div className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-white/90 backdrop-blur-md border-b border-[#E2DACB] px-4 py-3 print:hidden">
         <Link to="/" className="flex items-center gap-2.5">
           <div className="h-9 w-9 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
             <Building2 className="h-4 w-4" />

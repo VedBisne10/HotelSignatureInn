@@ -7,7 +7,7 @@ import { ChatMessageModel } from '../../src/modules/chat/chat.model';
 import { DepartmentModel } from '../../src/modules/departments/departments.model';
 import { EmployeeModel } from '../../src/modules/employees/employees.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
-import { HotelTimingModel, MenuImageModel } from '../../src/modules/hotels/hotels.model';
+import { HotelModel, HotelTimingModel, MenuImageModel } from '../../src/modules/hotels/hotels.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
 import { getFormattedKnowledgeContextForAI } from '../../src/modules/knowledge-base/knowledgebase.service';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
@@ -253,7 +253,19 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
       status: REQUEST_STATUS.COMPLETED,
     });
 
-    // Reception cannot delete chat transcripts or requests (Admin-only)
+    const chatMsgDoc = new ChatMessageModel({
+      stayId,
+      sender: 'guest',
+      text: 'Can you bring extra pillows?',
+      detectedLanguage: 'en',
+    });
+
+    // Reception cannot delete single chat messages, chat transcripts, or requests (Admin-only)
+    const forbiddenSingleMsgDel = await request(app)
+      .delete(`/api/chat/message/${chatMsgDoc._id}`)
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(forbiddenSingleMsgDel.status).toBe(403);
+
     const forbiddenChatDel = await request(app)
       .delete(`/api/chat/stay/${stayId}`)
       .set('Authorization', `Bearer ${receptionToken}`);
@@ -263,6 +275,15 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
       .delete(`/api/requests/${ticketDoc._id}`)
       .set('Authorization', `Bearer ${receptionToken}`);
     expect(forbiddenReqDel.status).toBe(403);
+
+    // Admin can delete a single chat message
+    vi.spyOn(ChatMessageModel, 'findByIdAndDelete').mockResolvedValueOnce(chatMsgDoc);
+    const adminSingleMsgDel = await request(app)
+      .delete(`/api/chat/message/${chatMsgDoc._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminSingleMsgDel.status).toBe(200);
+    expect(adminSingleMsgDel.body.data.messageId).toBe(String(chatMsgDoc._id));
+    expect(adminSingleMsgDel.body.data.stayId).toBe(String(stayId));
 
     // Admin can delete a room's chat transcript
     vi.spyOn(ChatMessageModel, 'deleteMany').mockResolvedValueOnce({
@@ -456,5 +477,94 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(delCustomRes.status).toBe(200);
     expect(delCustomRes.body.data.deleted).toBe(true);
+  });
+
+  it('allows only Admin to configure hotel floors & rooms layout and serves it to Reception', async () => {
+    const sampleLayoutPayload = {
+      totalFloors: 2,
+      totalRooms: 3,
+      rooms: [
+        { roomNumber: '1001', floor: 1, roomType: 'deluxe', capacity: 2 },
+        { roomNumber: '1002', floor: 1, roomType: 'standard', capacity: 2 },
+        { roomNumber: '2001', floor: 2, roomType: 'suite', capacity: 3 },
+      ],
+    };
+
+    // Reception cannot overwrite hotel room layout
+    const forbiddenSave = await request(app)
+      .put('/api/rooms/layout')
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send(sampleLayoutPayload);
+    expect(forbiddenSave.status).toBe(403);
+
+    // Admin cannot save duplicate room numbers
+    const duplicateSave = await request(app)
+      .put('/api/rooms/layout')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        totalFloors: 1,
+        totalRooms: 2,
+        rooms: [
+          { roomNumber: '1001', floor: 1, roomType: 'standard', capacity: 2 },
+          { roomNumber: '1001', floor: 1, roomType: 'deluxe', capacity: 2 },
+        ],
+      });
+    expect(duplicateSave.status).toBe(400);
+    expect(duplicateSave.body.code).toBe('DUPLICATE_ROOM_NUMBER');
+
+    const savedRoomDocs = sampleLayoutPayload.rooms.map(
+      (r) => new RoomModel({ ...r, status: r.roomNumber === '1001' ? 'occupied' : 'available', isActive: true })
+    );
+    const hotelDoc = new HotelModel({
+      name: 'Hotel Signature Inn',
+      code: 'SIGNATURE_INN',
+      totalFloors: 2,
+      totalRooms: 3,
+      isActive: true,
+    });
+    vi.spyOn(hotelDoc, 'save').mockResolvedValue(hotelDoc);
+    vi.spyOn(GuestSessionModel, 'find').mockReturnValue({
+      select: vi.fn().mockResolvedValue([{ roomNumber: '1001' }]),
+    } as unknown as ReturnType<typeof GuestSessionModel.find>);
+    vi.spyOn(RoomModel, 'deleteMany').mockResolvedValueOnce({
+      acknowledged: true,
+      deletedCount: 0,
+    });
+    vi.spyOn(RoomModel, 'findOneAndUpdate').mockResolvedValue(savedRoomDocs[0]);
+    vi.spyOn(HotelModel, 'findOne').mockImplementation(
+      (() => {
+        const queryLike = Promise.resolve(hotelDoc) as unknown as {
+          select: ReturnType<typeof vi.fn>;
+        };
+        queryLike.select = vi.fn().mockResolvedValue(hotelDoc);
+        return queryLike;
+      }) as unknown as typeof HotelModel.findOne
+    );
+    vi.spyOn(RoomModel, 'find').mockReturnValue({
+      sort: vi.fn().mockResolvedValue(savedRoomDocs),
+    } as unknown as ReturnType<typeof RoomModel.find>);
+
+    const adminSaveRes = await request(app)
+      .put('/api/rooms/layout')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(sampleLayoutPayload);
+
+    expect(adminSaveRes.status).toBe(200);
+    expect(adminSaveRes.body.data.totalFloors).toBe(2);
+    expect(adminSaveRes.body.data.totalRooms).toBe(3);
+    expect(adminSaveRes.body.data.rooms.map((r: { roomNumber: string }) => r.roomNumber)).toEqual([
+      '1001',
+      '1002',
+      '2001',
+    ]);
+
+    // Reception fetches layout for theatre-seat booking board
+    const receptionLayoutRes = await request(app)
+      .get('/api/rooms/layout')
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(receptionLayoutRes.status).toBe(200);
+    expect(receptionLayoutRes.body.data.totalFloors).toBe(2);
+    expect(receptionLayoutRes.body.data.rooms[0].status).toBe('occupied');
+    expect(receptionLayoutRes.body.data.rooms[1].status).toBe('available');
   });
 });

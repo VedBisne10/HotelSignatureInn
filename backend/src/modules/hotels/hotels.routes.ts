@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { ROLES } from '../../constants';
 import { authenticate } from '../../middleware/authenticate';
 import { authorizeRoles } from '../../middleware/authorize';
+import { heavyUploadRateLimiter } from '../../middleware/rateLimiter';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
   createHotelTimingController,
@@ -42,6 +43,7 @@ hotelsRouter.post(
   '/menu-images',
   authenticate,
   authorizeRoles(ROLES.ADMIN),
+  heavyUploadRateLimiter,
   validateRequest({ body: createMenuImageBodySchema }),
   createMenuImageController
 );

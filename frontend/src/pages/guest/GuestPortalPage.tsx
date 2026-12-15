@@ -21,6 +21,7 @@ import {
   GuestMenuView,
   GuestTimingsView,
 } from '../../components/chat/GuestInfoViews';
+import { GuestWelcome3DOverlay } from '../../components/chat/GuestWelcome3DOverlay';
 import { QuickReplyBar } from '../../components/chat/QuickReplyBar';
 import {
   DepartmentBadge,
@@ -68,6 +69,7 @@ export const GuestPortalPage: React.FC = () => {
   const [lastName, setLastName] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [showWelcome3D, setShowWelcome3D] = useState(false);
 
   // Guest sidebar navigation
   const [activeTab, setActiveTab] = useState<GuestNavTab>('chat');
@@ -194,6 +196,8 @@ export const GuestPortalPage: React.FC = () => {
       playCompletionChime();
     };
     const onChatCleared = () => setMessages([]);
+    const onSingleChatDeleted = (payload: { messageId: string }) =>
+      setMessages((prev) => prev.filter((m) => m._id !== payload.messageId));
     const onReqDeleted = (payload: { requestId: string }) =>
       setRequests((prev) => prev.filter((r) => r._id !== payload.requestId));
     const onHotelContentUpdated = () => {
@@ -208,6 +212,7 @@ export const GuestPortalPage: React.FC = () => {
 
     socket.on(SOCKET_EVENTS.CHAT_NEW_MESSAGE, onNewMessage);
     socket.on(SOCKET_EVENTS.CHAT_AI_TYPING, onTyping);
+    socket.on(SOCKET_EVENTS.CHAT_MESSAGE_DELETED, onSingleChatDeleted);
     socket.on(SOCKET_EVENTS.CHAT_CLEARED, onChatCleared);
     socket.on(SOCKET_EVENTS.REQUEST_CREATED, onReqChange);
     socket.on(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, onReqChange);
@@ -219,6 +224,7 @@ export const GuestPortalPage: React.FC = () => {
     return () => {
       socket.off(SOCKET_EVENTS.CHAT_NEW_MESSAGE, onNewMessage);
       socket.off(SOCKET_EVENTS.CHAT_AI_TYPING, onTyping);
+      socket.off(SOCKET_EVENTS.CHAT_MESSAGE_DELETED, onSingleChatDeleted);
       socket.off(SOCKET_EVENTS.CHAT_CLEARED, onChatCleared);
       socket.off(SOCKET_EVENTS.REQUEST_CREATED, onReqChange);
       socket.off(SOCKET_EVENTS.REQUEST_STATUS_UPDATED, onReqChange);
@@ -228,6 +234,13 @@ export const GuestPortalPage: React.FC = () => {
       socket.off(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, onHotelContentUpdated);
     };
   }, [socket, appendUniqueMessage, upsertRequest, clearGuestAuth, refreshHotelStaticContent]);
+
+  useEffect(() => {
+    document.title =
+      isAuthenticatedForThisQr && guestSession
+        ? `${hotelName} — Room ${guestSession.roomNumber} Concierge`
+        : `${hotelName} — Guest Concierge`;
+  }, [hotelName, isAuthenticatedForThisQr, guestSession]);
 
   useEffect(() => {
     if (activeTab === 'chat') {
@@ -247,6 +260,7 @@ export const GuestPortalPage: React.FC = () => {
         roomNumber: roomNumber.trim(),
         lastName: lastName.trim(),
       });
+      setShowWelcome3D(true);
       setGuestAuth(res.data.data.token, res.data.data.session);
     } catch (err) {
       setVerifyError(
@@ -294,7 +308,7 @@ export const GuestPortalPage: React.FC = () => {
 
   if (qrCheckLoading) {
     return (
-      <div className="min-h-screen bg-[#F9F6F0] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
         <div className="text-sm font-semibold text-neutral-700">
           Loading Hotel Concierge...
         </div>
@@ -304,7 +318,7 @@ export const GuestPortalPage: React.FC = () => {
 
   if (qrExpiredMessage) {
     return (
-      <div className="min-h-screen bg-[#F9F6F0] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
         <div className="card-surface max-w-md w-full p-8 text-center space-y-4">
           <div className="mx-auto h-12 w-12 rounded-2xl bg-[#FBF5E6] border border-[#DFC484] flex items-center justify-center text-[#9A7018]">
             <ShieldAlert className="h-6 w-6" />
@@ -318,7 +332,7 @@ export const GuestPortalPage: React.FC = () => {
 
   if (!isAuthenticatedForThisQr || !guestSession) {
     return (
-      <div className="relative min-h-screen bg-[#F9F6F0] flex items-center justify-center p-4 overflow-hidden stage-3d">
+      <div className="relative min-h-screen bg-transparent flex items-center justify-center p-4 overflow-hidden stage-3d">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-gradient-to-bl from-[#F5D061]/30 via-[#DFC484]/15 to-transparent blur-3xl animate-orb-drift"
@@ -479,7 +493,10 @@ export const GuestPortalPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={clearGuestAuth}
+          onClick={() => {
+            setShowWelcome3D(false);
+            clearGuestAuth();
+          }}
           className="btn-outline w-full !py-2.5 !text-xs"
         >
           <LogOut className="h-4 w-4" />
@@ -490,9 +507,9 @@ export const GuestPortalPage: React.FC = () => {
   );
 
   return (
-    <div className="h-screen bg-[#F9F6F0] text-[#111111] flex flex-col md:flex-row overflow-hidden">
+    <div className="h-screen bg-transparent text-[#111111] flex flex-col md:flex-row overflow-hidden">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 h-screen bg-white border-r-2 border-[#E2DACB] p-5 shadow-sm">
+      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 h-screen bg-white/88 backdrop-blur-md border-r-2 border-[#E2DACB] p-5 shadow-sm">
         <div className="w-full">{renderGuestSidebarContent()}</div>
       </aside>
 
@@ -520,22 +537,28 @@ export const GuestPortalPage: React.FC = () => {
       {/* Right Content Area */}
       <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
         {/* Top Header */}
-        <header className="border-b border-[#E2DACB] bg-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5">
+        <header className="border-b border-[#E2DACB] bg-white/88 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="md:hidden btn-outline !p-2"
+              className="md:hidden btn-outline !p-2 shrink-0"
               aria-label="Open guest sidebar"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif text-base font-bold text-[#111111]">
+            <div className="md:hidden h-9 w-9 shrink-0 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C] shadow-sm">
+              <Building2 className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-serif text-base sm:text-lg font-bold text-[#111111] truncate leading-tight">
+                {hotelName}
+              </h1>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-[11px] font-semibold text-neutral-600 truncate">
                   {GUEST_NAV_ITEMS.find((n) => n.id === activeTab)?.label}
                 </span>
-                <span className="md:hidden rounded bg-[#111111] px-2 py-0.5 text-[11px] font-bold text-[#F5D061]">
+                <span className="md:hidden rounded bg-[#111111] px-2 py-0.5 text-[10px] font-bold text-[#F5D061] shrink-0">
                   Room {guestSession.roomNumber}
                 </span>
               </div>
@@ -707,7 +730,7 @@ export const GuestPortalPage: React.FC = () => {
             </div>
 
             {/* Bottom Input, Permission Confirmation Bar & Quick Replies */}
-            <div className="border-t border-[#E2DACB] bg-white p-3.5 space-y-2.5 shrink-0">
+            <div className="border-t border-[#E2DACB] bg-white/88 backdrop-blur-md p-3.5 space-y-2.5 shrink-0">
               {isWaitingForOrderPermission ? (
                 <div className="rounded-xl border-2 border-[#C89B3C] bg-[#FBF5E6] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 animate-pop-in-3d animate-gold-pulse">
                   <span className="text-xs font-bold text-[#111111]">
@@ -770,6 +793,16 @@ export const GuestPortalPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {showWelcome3D && (
+        <GuestWelcome3DOverlay
+          hotelName={hotelName}
+          roomNumber={guestSession.roomNumber}
+          guestFirstName={guestSession.firstName}
+          guestLastName={guestSession.lastName}
+          onComplete={() => setShowWelcome3D(false)}
+        />
+      )}
     </div>
   );
 };

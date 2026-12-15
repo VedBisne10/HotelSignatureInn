@@ -22,6 +22,28 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
       return;
     }
 
+    // Per-socket packet rate limiter (max 30 incoming client events per 10-second window)
+    let windowStartMs = Date.now();
+    let packetCount = 0;
+    socket.use((_packet, next) => {
+      const now = Date.now();
+      if (now - windowStartMs > 10_000) {
+        windowStartMs = now;
+        packetCount = 0;
+      }
+      packetCount += 1;
+      if (packetCount > 30) {
+        logger.warn('Disconnecting socket due to event flood rate limit', {
+          socketId: socket.id,
+          tokenType: auth.tokenType,
+        });
+        next(new Error('RATE_LIMIT_EXCEEDED: Too many real-time events'));
+        socket.disconnect(true);
+        return;
+      }
+      next();
+    });
+
     const joinedRooms: string[] = [];
 
     if (auth.tokenType === 'guest') {
