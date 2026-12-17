@@ -172,19 +172,19 @@ export const DepartmentDashboardPage: React.FC = () => {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-[#E2DACB] pb-2">
+        <div className="flex items-center gap-6">
           <button
             type="button"
             onClick={() => setTab('active')}
-            className={tab === 'active' ? 'btn-black' : 'btn-outline'}
+            className={tab === 'active' ? 'btn-text-tab-active' : 'btn-text-tab'}
           >
             Pending & Active
           </button>
           <button
             type="button"
             onClick={() => setTab('completed')}
-            className={tab === 'completed' ? 'btn-black' : 'btn-outline'}
+            className={tab === 'completed' ? 'btn-text-tab-active' : 'btn-text-tab'}
           >
             Completed
           </button>

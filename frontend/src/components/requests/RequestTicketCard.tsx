@@ -152,13 +152,13 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-4">
           {request.status === 'pending' && (
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleStatusClick('in_progress')}
-              className="btn-gold !py-2 !px-3.5 !text-xs"
+              className="btn-outline !text-xs !text-[#9A7018]"
             >
               <Play className="h-3.5 w-3.5" />
               Start
@@ -170,9 +170,9 @@ export const RequestTicketCard: React.FC<RequestTicketCardProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void handleStatusClick('completed')}
-              className="btn-black !py-2 !px-4 !text-xs"
+              className="btn-outline !text-xs !text-emerald-800"
             >
-              <CheckCircle2 className="h-4 w-4 text-[#F5D061]" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
               Mark Completed
             </button>
           )}

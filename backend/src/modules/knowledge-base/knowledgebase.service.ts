@@ -12,10 +12,9 @@ export const listKnowledgeItems = async (options: {
   category?: KnowledgeCategory;
   includeInactive?: boolean;
 }) => {
-  const filter: Record<string, unknown> = {};
-  if (options.category) {
-    filter.category = options.category;
-  }
+  const filter: Record<string, unknown> = options.category
+    ? { category: options.category }
+    : { category: { $ne: 'hotel_profile' } };
   if (!options.includeInactive) {
     filter.isActive = true;
   }
@@ -73,7 +72,10 @@ export const getFormattedKnowledgeContextForAI = async (): Promise<string> => {
     'mock' in (HotelTimingModel.find as unknown as Record<string, unknown>);
 
   const [items, structuredTimings] = await Promise.all([
-    KnowledgeItemModel.find({ isActive: true }).sort({
+    KnowledgeItemModel.find({
+      isActive: true,
+      category: { $ne: 'hotel_profile' },
+    }).sort({
       category: 1,
       title: 1,
     }),

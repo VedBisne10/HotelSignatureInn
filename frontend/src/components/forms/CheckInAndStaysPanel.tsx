@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  CheckCircle2,
   DoorOpen,
   Layers,
   LogOut,
@@ -20,6 +21,7 @@ import {
   RoomRecord,
 } from '../../types';
 import { QrPrintModal } from '../notifications/QrPrintModal';
+import { RoomQrDirectoryModal } from '../notifications/RoomQrDirectoryModal';
 import { StayTranscriptModal } from '../notifications/StayTranscriptModal';
 
 interface DraftGuest {
@@ -48,6 +50,8 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [showAllRoomQrs, setShowAllRoomQrs] = useState(false);
 
   const [selectedStayModal, setSelectedStayModal] = useState<{
     stay: GuestStayRecord;
@@ -84,7 +88,7 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
 
       const layout = layoutRes.data.data;
       setRooms(layout.rooms);
-      setTotalFloors(Math.max(1, layout.totalFloors || 1));
+      setTotalFloors(layout.totalFloors || 0);
       setTotalRooms(layout.rooms.length || layout.totalRooms || 0);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load rooms and stays'));
@@ -168,12 +172,17 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
         })),
       });
 
+      const bookedNumber = bookingRoom.roomNumber;
+      const guestSummary = res.data.data.stay.guests
+        .map((g) => `${g.firstName} ${g.lastName}`)
+        .join(', ');
+
       setBookingRoom(null);
       setGuests([{ firstName: '', lastName: '' }]);
-      setSelectedStayModal({
-        stay: res.data.data.stay,
-        qrCodes: res.data.data.qrCodes,
-      });
+      setSuccessBanner(
+        `Checked in Room ${bookedNumber} (${guestSummary}). Room ${bookedNumber}'s in-room QR portal is now active!`
+      );
+      setTimeout(() => setSuccessBanner(null), 6500);
       await loadStaysAndLayout();
     } catch (err) {
       setBookingError(extractErrorMessage(err, 'Room booking failed'));
@@ -224,11 +233,28 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
                 Book a Room (Check-In)
               </h2>
               <p className="text-[11px] text-neutral-600">
-                Select a floor, then tap any bold available room block to book & generate QR.
+                Select a floor, then tap any bold available room block to check in &amp; activate its room QR.
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            disabled={rooms.length === 0}
+            onClick={() => setShowAllRoomQrs(true)}
+            className="btn-outline !py-1.5 !px-3 !text-xs !text-[#9A7018]"
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            Room QR Codes
+          </button>
         </div>
+
+        {successBanner && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-300 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
+            <span>{successBanner}</span>
+          </div>
+        )}
 
         {/* Summary Counters Configured by Admin */}
         <div className="grid grid-cols-3 gap-2.5 text-center">
@@ -267,40 +293,48 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
             1. Select Floor
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {floorNumbers.map((fNum) => {
-              const floorRooms = rooms.filter((r) => r.floor === fNum);
-              const freeCount = floorRooms.filter((r) => !isRoomOccupied(r)).length;
-              const isSelected = selectedFloor === fNum;
-              return (
-                <button
-                  key={fNum}
-                  type="button"
-                  onClick={() => setSelectedFloor(fNum)}
-                  className={`rounded-xl px-3.5 py-2 text-xs transition-all border-2 flex items-center gap-2 ${
-                    isSelected
-                      ? 'bg-[#111111] text-white border-[#111111] shadow-[0_4px_0_#C89B3C] -translate-y-0.5 font-bold'
-                      : 'bg-white text-[#111111] border-[#DFC484] hover:border-[#C89B3C] hover:bg-[#FBF5E6] font-bold'
-                  }`}
-                >
-                  <span>Floor {fNum}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+          {floorNumbers.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[#DFC484] bg-[#F9F6F0] px-3.5 py-4 text-xs text-neutral-600 text-center">
+              No floors or rooms configured yet. Ask Admin to set them up in{' '}
+              <strong>Departments, Staff &amp; Rooms</strong>.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {floorNumbers.map((fNum) => {
+                const floorRooms = rooms.filter((r) => r.floor === fNum);
+                const freeCount = floorRooms.filter((r) => !isRoomOccupied(r)).length;
+                const isSelected = selectedFloor === fNum;
+                return (
+                  <button
+                    key={fNum}
+                    type="button"
+                    onClick={() => setSelectedFloor(fNum)}
+                    className={`rounded-xl px-3.5 py-2 text-xs transition-all border-2 flex items-center gap-2 ${
                       isSelected
-                        ? 'bg-[#C89B3C] text-[#111111]'
-                        : 'bg-[#F9F6F0] text-neutral-700 border border-[#E2DACB]'
+                        ? 'bg-[#111111] text-white border-[#111111] shadow-[0_4px_0_#C89B3C] -translate-y-0.5 font-bold'
+                        : 'bg-white text-[#111111] border-[#DFC484] hover:border-[#C89B3C] hover:bg-[#FBF5E6] font-bold'
                     }`}
                   >
-                    {freeCount}/{floorRooms.length}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span>Floor {fNum}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                        isSelected
+                          ? 'bg-[#C89B3C] text-[#111111]'
+                          : 'bg-[#F9F6F0] text-neutral-700 border border-[#E2DACB]'
+                      }`}
+                    >
+                      {freeCount}/{floorRooms.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Step 2: Theatre-Seat Style Room Block Map for Selected Floor */}
-        <div className="space-y-3 rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4">
+        {floorNumbers.length > 0 && (
+          <div className="space-y-3 rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#111111]">
               2. Floor {selectedFloor} Rooms
@@ -377,7 +411,8 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
               })}
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Right: Checked-In Rooms List */}
@@ -388,14 +423,14 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
             <h2 className="font-serif text-lg font-bold text-[#111111]">Checked-In Rooms</h2>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => setStatusFilter('active')}
               className={
                 statusFilter === 'active'
-                  ? 'btn-black !py-1.5 !px-3.5 !text-xs'
-                  : 'btn-outline !py-1.5 !px-3.5 !text-xs'
+                  ? 'btn-text-tab-active !text-xs'
+                  : 'btn-text-tab !text-xs'
               }
             >
               Active
@@ -405,8 +440,8 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
               onClick={() => setStatusFilter('checked_out')}
               className={
                 statusFilter === 'checked_out'
-                  ? 'btn-black !py-1.5 !px-3.5 !text-xs'
-                  : 'btn-outline !py-1.5 !px-3.5 !text-xs'
+                  ? 'btn-text-tab-active !text-xs'
+                  : 'btn-text-tab !text-xs'
               }
             >
               Past Stays
@@ -459,10 +494,10 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
                   <button
                     type="button"
                     onClick={() => void handleOpenQrModal(stay)}
-                    className="btn-gold !py-2 !px-3.5 !text-xs"
+                    className="btn-outline !text-xs !text-[#9A7018]"
                   >
                     <QrCode className="h-4 w-4" />
-                    Show QR ({stay.qrCodes?.length ?? stay.guests.length})
+                    View Room QR
                   </button>
 
                   {stay.status === 'active' && (
@@ -595,7 +630,8 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
             </div>
 
             <p className="text-[11px] text-neutral-600">
-              After generating the QR code, guests sign in using{' '}
+              Checking in automatically activates <strong>Room {bookingRoom.roomNumber}</strong>’s
+              permanent in-room QR code. Guests sign in using{' '}
               <strong>Room {bookingRoom.roomNumber}</strong> and their <strong>Last Name</strong>.
             </p>
 
@@ -608,9 +644,7 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
                 Cancel
               </button>
               <button type="submit" disabled={submitting} className="btn-gold flex-1 py-2.5 text-xs">
-                {submitting
-                  ? 'Generating QR...'
-                  : `Confirm & Generate QR`}
+                {submitting ? 'Checking In...' : 'Confirm Check-In & Activate QR'}
               </button>
             </div>
           </form>
@@ -626,6 +660,13 @@ export const CheckInAndStaysPanel: React.FC<{ refreshTrigger?: number }> = ({
             void handleOpenQrModal(selectedStayModal.stay);
             void loadStaysAndLayout();
           }}
+        />
+      )}
+
+      {showAllRoomQrs && (
+        <RoomQrDirectoryModal
+          canRegenerate={false}
+          onClose={() => setShowAllRoomQrs(false)}
         />
       )}
 

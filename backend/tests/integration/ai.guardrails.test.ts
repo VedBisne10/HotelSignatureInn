@@ -8,7 +8,6 @@ import { DEPARTMENTS, REQUEST_PRIORITY } from '../../src/constants';
 import { setOpenAIClientForTesting } from '../../src/modules/ai/llm.service';
 import { ChatMessageModel } from '../../src/modules/chat/chat.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
-import { HotelModel } from '../../src/modules/hotels/hotels.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
 import { ServiceRequestModel } from '../../src/modules/requests/requests.model';
@@ -60,10 +59,12 @@ describe('7-Layer AI Concierge Guardrails Suite', () => {
     vi.spyOn(GuestSessionModel, 'exists').mockResolvedValue({ _id: stayId });
     vi.spyOn(GuestSessionModel, 'findById').mockResolvedValue(stayDoc);
 
-    vi.spyOn(HotelModel, 'findOne').mockResolvedValue(
-      new HotelModel({
-        name: 'Hotel Signature Inn',
-        code: 'SIGNATURE_INN',
+    vi.spyOn(KnowledgeItemModel, 'findOne').mockResolvedValue(
+      new KnowledgeItemModel({
+        category: 'hotel_profile',
+        title: 'Hotel Profile',
+        content: 'Hotel Signature Inn',
+        hotelName: 'Hotel Signature Inn',
         phone: '+1 (555) 019-2834',
         isActive: true,
       })

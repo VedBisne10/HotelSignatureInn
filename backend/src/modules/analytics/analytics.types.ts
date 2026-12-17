@@ -13,3 +13,20 @@ export interface OperationsOverview {
   openRequestsByDepartment: Record<string, number>;
   receptionFallbackOpenCount: number;
 }
+
+export interface CollectionStorageInfo {
+  name: string;
+  count: number;
+  sizeBytes: number;
+  storageBytes: number;
+}
+
+export interface DatabaseStorageStats {
+  limitMb: number;
+  usedMb: number;
+  dataSizeMb: number;
+  storageSizeMb: number;
+  indexSizeMb: number;
+  percentUsed: number;
+  collections: CollectionStorageInfo[];
+}

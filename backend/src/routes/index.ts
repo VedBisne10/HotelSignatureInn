@@ -10,6 +10,7 @@ import employeesRouter from '../modules/employees/employees.routes';
 import guestSessionsRouter from '../modules/guest-sessions/guestsessions.routes';
 import hotelsRouter from '../modules/hotels/hotels.routes';
 import knowledgeBaseRouter from '../modules/knowledge-base/knowledgebase.routes';
+import notificationsRouter from '../modules/notifications/notifications.routes';
 import qrCodesRouter from '../modules/qr-codes/qrcodes.routes';
 import requestsRouter from '../modules/requests/requests.routes';
 import roomsRouter from '../modules/rooms/rooms.routes';
@@ -26,9 +27,7 @@ apiRouter.get('/health', (_req, res) => {
       environment: env.NODE_ENV,
       uptimeSeconds: Math.round(process.uptime()),
       database: getDatabaseStatus(),
-      aiProvider: env.aiProvider,
       aiModuleConfigured: env.isAiConfigured,
-      aiModel: env.aiModel,
       staffRegistrationRequiresCode: env.hasStaffRegistrationCode,
       timestamp: new Date().toISOString(),
     },
@@ -44,6 +43,7 @@ apiRouter.use('/guest-sessions', guestSessionsRouter);
 apiRouter.use('/qr-codes', qrCodesRouter);
 apiRouter.use('/knowledge-base', knowledgeBaseRouter);
 apiRouter.use('/employees', employeesRouter);
+apiRouter.use('/notifications', notificationsRouter);
 apiRouter.use('/requests', requestsRouter);
 apiRouter.use('/analytics', analyticsRouter);
 apiRouter.use('/chat', chatRouter);

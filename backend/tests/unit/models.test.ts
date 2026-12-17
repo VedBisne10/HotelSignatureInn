@@ -6,9 +6,15 @@ import { DepartmentModel } from '../../src/modules/departments/departments.model
 import { EmployeeModel, hashStaffPassword } from '../../src/modules/employees/employees.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
+import { MenuImageModel } from '../../src/modules/hotels/hotels.model';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
 import { ServiceRequestModel } from '../../src/modules/requests/requests.model';
 import { RoomModel } from '../../src/modules/rooms/rooms.model';
+import {
+  compressDataUrlImage,
+  compressTextForDb,
+  decompressTextFromDb,
+} from '../../src/utils/dbCompression';
 
 describe('Phase 2 Mongoose Schema Validation', () => {
   it('enforces department requirement for department_staff and hashes passwords', async () => {
@@ -94,15 +100,11 @@ describe('Phase 2 Mongoose Schema Validation', () => {
 
     const qrDoc = new QRCodeModel({
       qrToken: 'unique-qr-token-123456',
-      stayId,
-      guestMemberId: memberId,
       roomNumber: '101',
-      guestFirstName: 'John',
-      guestLastName: 'Winston',
       guestChatUrl: 'http://localhost:5173/chat/unique-qr-token-123456',
-      expiresAt: new Date(Date.now() + 86400000),
     });
     expect(qrDoc.validateSync()).toBeUndefined();
+    expect(qrDoc.status).toBe('inactive');
 
     const chatDoc = new ChatMessageModel({
       stayId,
@@ -125,5 +127,44 @@ describe('Phase 2 Mongoose Schema Validation', () => {
       roomType: 'deluxe',
     });
     expect(roomDoc.validateSync()).toBeUndefined();
+  });
+
+  it('compresses long DB text fields and converts uploaded menu images to compressed WebP Buffers', async () => {
+    const stayId = new mongoose.Types.ObjectId();
+    const longParagraph =
+      'Hotel Signature Inn offers complimentary 24/7 in-room dining, swimming pool access from 6 AM to 10 PM, express laundry service, and airport chauffeur transfers. '.repeat(
+        4
+      );
+
+    const compressedBuf = compressTextForDb(longParagraph);
+    expect(Buffer.isBuffer(compressedBuf)).toBe(true);
+    expect((compressedBuf as Buffer).length).toBeLessThan(Buffer.byteLength(longParagraph, 'utf8'));
+    expect(decompressTextFromDb(compressedBuf)).toBe(longParagraph.trim());
+
+    const chatDoc = new ChatMessageModel({
+      stayId,
+      sender: 'ai',
+      text: longParagraph,
+    });
+    expect(chatDoc.validateSync()).toBeUndefined();
+    expect(chatDoc.text).toBe(longParagraph.trim());
+
+    // Valid 1x1 PNG data URL converted & serialized cleanly as image/webp
+    const tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const compressedImg = await compressDataUrlImage(`data:image/png;base64,${tinyPngBase64}`);
+    expect(Buffer.isBuffer(compressedImg.imageData)).toBe(true);
+    expect(compressedImg.mimeType).toBe('image/webp');
+
+    const menuDoc = new MenuImageModel({
+      title: 'Breakfast Menu',
+      imageData: compressedImg.imageData,
+      mimeType: compressedImg.mimeType,
+      originalBytes: compressedImg.originalBytes,
+      compressedBytes: compressedImg.compressedBytes,
+    });
+    const serialized = menuDoc.toJSON() as unknown as Record<string, unknown>;
+    expect(serialized.imageData).toBeUndefined();
+    expect(String(serialized.imageDataUrl)).toMatch(/^data:image\/webp;base64,/);
   });
 });

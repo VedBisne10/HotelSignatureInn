@@ -5,13 +5,18 @@ import {
   DoorClosed,
   Layers,
   Plus,
+  QrCode,
+  RefreshCw,
   Save,
+  Send,
+  Smartphone,
   Sparkles,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { DepartmentBadge } from '../../components/common/StatusBadge';
+import { RoomQrDirectoryModal } from '../../components/notifications/RoomQrDirectoryModal';
 import { useDepartments } from '../../hooks/useDepartments';
 import { extractErrorMessage, staffApi } from '../../services/api';
 import {
@@ -21,6 +26,7 @@ import {
   RoomRecord,
   StaffUser,
 } from '../../types';
+import { StaffNotificationConfigResponse } from '../../utils/pushNotifications';
 
 interface DraftRoomSlot {
   key: string;
@@ -61,11 +67,28 @@ export const StaffAndRoomsTab: React.FC = () => {
   const [department, setDepartment] = useState<DepartmentCode>('housekeeping');
 
   // Hotel Floors & Rooms Layout Configuration
-  const [totalFloors, setTotalFloors] = useState(3);
-  const [totalRoomsInput, setTotalRoomsInput] = useState(6);
+  const [totalFloors, setTotalFloors] = useState(0);
+  const [totalRoomsInput, setTotalRoomsInput] = useState(0);
   const [numberingSeries, setNumberingSeries] = useState<'1000' | '100'>('1000');
   const [draftRooms, setDraftRooms] = useState<DraftRoomSlot[]>([]);
   const [savingLayout, setSavingLayout] = useState(false);
+  const [clearingLayout, setClearingLayout] = useState(false);
+  const [roomQrModalTarget, setRoomQrModalTarget] = useState<{
+    open: boolean;
+    roomNumber: string | null;
+  }>({ open: false, roomNumber: null });
+
+  // Admin Mobile & Telegram Alert Configuration
+  const [telegramBotTokenInput, setTelegramBotTokenInput] = useState('');
+  const [telegramBotConfigured, setTelegramBotConfigured] = useState(false);
+  const [telegramBotMasked, setTelegramBotMasked] = useState<string | null>(null);
+  const [deptTelegramIds, setDeptTelegramIds] = useState<Record<string, string>>({});
+  const [discoveredChats, setDiscoveredChats] = useState<
+    Array<{ chatId: string; label: string; type: string; lastText?: string }>
+  >([]);
+  const [hasScannedChats, setHasScannedChats] = useState(false);
+  const [savingBot, setSavingBot] = useState(false);
+  const [discoveringChats, setDiscoveringChats] = useState(false);
 
   const flashSuccess = (msg: string) => {
     setSuccessMsg(msg);
@@ -83,16 +106,30 @@ export const StaffAndRoomsTab: React.FC = () => {
 
   const loadData = useCallback(async () => {
     try {
-      const [staffRes, layoutRes] = await Promise.all([
+      const [staffRes, layoutRes, notifRes] = await Promise.all([
         staffApi.get<ApiSuccessResponse<StaffUser[]>>('/employees?includeInactive=true'),
         staffApi.get<ApiSuccessResponse<RoomLayoutConfig>>('/rooms/layout'),
+        staffApi.get<ApiSuccessResponse<StaffNotificationConfigResponse>>(
+          '/notifications/config'
+        ),
       ]);
       setStaffList(staffRes.data.data);
       const layout = layoutRes.data.data;
       const loadedRooms = toDraftSlots(layout.rooms);
       setDraftRooms(loadedRooms);
-      setTotalFloors(Math.max(1, layout.totalFloors || 1));
-      setTotalRoomsInput(Math.max(1, layout.totalRooms || loadedRooms.length || 1));
+      setTotalFloors(layout.totalFloors || 0);
+      setTotalRoomsInput(layout.totalRooms || loadedRooms.length || 0);
+
+      const notif = notifRes.data.data;
+      setTelegramBotConfigured(Boolean(notif.telegramBotConfigured));
+      setTelegramBotMasked(notif.telegramBotTokenMasked || null);
+      if (notif.departmentTargets) {
+        const mapped: Record<string, string> = {};
+        for (const t of notif.departmentTargets) {
+          mapped[t.code] = t.telegramChatId || '';
+        }
+        setDeptTelegramIds(mapped);
+      }
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load staff and rooms'));
     }
@@ -120,7 +157,7 @@ export const StaffAndRoomsTab: React.FC = () => {
       setDeptName('');
       setDeptDescription('');
       await reloadDepartments();
-      flashSuccess('Department created! GPT-6 Luna can now route guest requests directly to it.');
+      flashSuccess('Department created! The AI Concierge can now route guest requests directly to it.');
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to create department'));
     } finally {
@@ -153,8 +190,8 @@ export const StaffAndRoomsTab: React.FC = () => {
           role === 'department_staff'
             ? department
             : role === 'reception'
-            ? 'reception'
-            : undefined,
+              ? 'reception'
+              : undefined,
       });
       setName('');
       setEmail('');
@@ -180,6 +217,10 @@ export const StaffAndRoomsTab: React.FC = () => {
 
   const handleGenerateFloorRoomFields = () => {
     setError(null);
+    if (!totalFloors || totalFloors < 1 || !totalRoomsInput || totalRoomsInput < 1) {
+      setError('Please enter at least 1 floor and 1 room before generating room fields.');
+      return;
+    }
     const floorsCount = Math.max(1, Math.min(100, Number(totalFloors) || 1));
     const roomsCount = Math.max(floorsCount, Math.min(2000, Number(totalRoomsInput) || floorsCount));
     setTotalFloors(floorsCount);
@@ -300,12 +341,106 @@ export const StaffAndRoomsTab: React.FC = () => {
       setTotalFloors(saved.totalFloors);
       setTotalRoomsInput(saved.rooms.length);
       flashSuccess(
-        `Saved ${saved.totalFloors} floor(s) and ${saved.rooms.length} room(s). Reception's floor & room grid is now updated live!`
+        `Saved ${saved.totalFloors} floor(s) and ${saved.rooms.length} room(s). Permanent QR codes are ready for every room!`
       );
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to save hotel floors and rooms'));
     } finally {
       setSavingLayout(false);
+    }
+  };
+
+  const handleClearRoomLayout = async () => {
+    if (
+      !window.confirm(
+        'Clear all hotel floors and rooms from this page and the database? Active checked-in rooms must be checked out first.'
+      )
+    ) {
+      return;
+    }
+
+    setError(null);
+    setClearingLayout(true);
+    try {
+      await staffApi.delete<ApiSuccessResponse<RoomLayoutConfig>>('/rooms/layout');
+      setDraftRooms([]);
+      setTotalFloors(0);
+      setTotalRoomsInput(0);
+      flashSuccess('Cleared all hotel floors and rooms from the page and database.');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to clear hotel floors and rooms'));
+    } finally {
+      setClearingLayout(false);
+    }
+  };
+
+  const handleSaveTelegramBot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBot(true);
+    setError(null);
+    try {
+      const res = await staffApi.put<
+        ApiSuccessResponse<{ telegramBotConfigured: boolean; telegramBotTokenMasked: string | null }>
+      >('/notifications/telegram/bot', { botToken: telegramBotTokenInput.trim() });
+      setTelegramBotConfigured(res.data.data.telegramBotConfigured);
+      setTelegramBotMasked(res.data.data.telegramBotTokenMasked);
+      setTelegramBotTokenInput('');
+      flashSuccess(
+        res.data.data.telegramBotConfigured
+          ? 'Telegram Bot Token saved securely! Now send /start to your bot and click Find Recent Telegram Chats.'
+          : 'Telegram Bot Token cleared.'
+      );
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to save Telegram Bot Token'));
+    } finally {
+      setSavingBot(false);
+    }
+  };
+
+  const handleDiscoverTelegramChats = async () => {
+    setDiscoveringChats(true);
+    setError(null);
+    try {
+      const res = await staffApi.get<
+        ApiSuccessResponse<Array<{ chatId: string; label: string; type: string; lastText?: string }>>
+      >('/notifications/telegram/discover-chats');
+      setDiscoveredChats(res.data.data);
+      setHasScannedChats(true);
+      if (res.data.data.length === 0) {
+        flashSuccess(
+          'No chats found yet. Open @SignatureRequestBot on Telegram, tap Start (/start), or type /start@SignatureRequestBot in a group, then scan again.'
+        );
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to discover Telegram chats'));
+    } finally {
+      setDiscoveringChats(false);
+    }
+  };
+
+  const handleSaveDeptTelegram = async (code: string, explicitChatId?: string) => {
+    setError(null);
+    const chatId = (explicitChatId ?? deptTelegramIds[code] ?? '').trim();
+    try {
+      await staffApi.put('/notifications/telegram/department', {
+        departmentCode: code,
+        telegramChatId: chatId,
+      });
+      flashSuccess(`Saved Telegram Chat ID for ${code.toUpperCase()}.`);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to save department Telegram Chat ID'));
+    }
+  };
+
+  const handleTestDeptTelegram = async (code: string) => {
+    setError(null);
+    try {
+      await staffApi.post('/notifications/telegram/test', {
+        chatId: (deptTelegramIds[code] || '').trim(),
+      });
+      flashSuccess(`Test Telegram message sent to ${code.toUpperCase()}!`);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to send test Telegram alert'));
     }
   };
 
@@ -334,8 +469,8 @@ export const StaffAndRoomsTab: React.FC = () => {
                 Hotel Departments — Dynamic AI Routing ({departments.length})
               </h3>
               <p className="text-xs text-neutral-600">
-                GPT-6 Luna automatically understands guest intent and routes requests to any active
-                department below (no hardcoded item lists).
+                The AI Concierge automatically understands guest intent and routes requests to any
+                active department below.
               </p>
             </div>
           </div>
@@ -546,19 +681,41 @@ export const StaffAndRoomsTab: React.FC = () => {
               </h3>
               <p className="text-xs text-neutral-600">
                 Set total floors, total rooms, and room numbers per floor (e.g. 1001, 1002, 1003).
-                Reception picks floors and rooms directly from this layout.
+                Every saved room gets a permanent QR stand that activates automatically on check-in.
               </p>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={savingLayout}
-            className="btn-gold !py-2.5 !px-5 !text-xs"
-          >
-            <Save className="h-4 w-4" />
-            {savingLayout ? 'Saving Layout...' : 'Save All Floors & Rooms'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setRoomQrModalTarget({ open: true, roomNumber: null })}
+              disabled={draftRooms.length === 0 || savingLayout || clearingLayout}
+              className="btn-black !py-2.5 !px-4 !text-xs"
+            >
+              <QrCode className="h-4 w-4 text-[#C89B3C]" />
+              View / Print Room QRs
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleClearRoomLayout()}
+              disabled={clearingLayout || savingLayout}
+              className="btn-danger !py-2.5 !px-4 !text-xs"
+            >
+              <Trash2 className="h-4 w-4" />
+              {clearingLayout ? 'Clearing...' : 'Clear All'}
+            </button>
+
+            <button
+              type="submit"
+              disabled={savingLayout || clearingLayout}
+              className="btn-gold !py-2.5 !px-5 !text-xs"
+            >
+              <Save className="h-4 w-4" />
+              {savingLayout ? 'Saving Layout...' : 'Save All Floors & Rooms'}
+            </button>
+          </div>
         </div>
 
         {/* Hotel Summary Fields: Number of Floors & Total Number of Rooms */}
@@ -570,10 +727,13 @@ export const StaffAndRoomsTab: React.FC = () => {
             <input
               type="number"
               min={1}
-              max={100}
+              max={1000}
               required
-              value={totalFloors}
-              onChange={(e) => setTotalFloors(Math.max(1, Number(e.target.value) || 1))}
+              placeholder="e.g. 3"
+              value={totalFloors > 0 ? totalFloors : ''}
+              onChange={(e) =>
+                setTotalFloors(e.target.value === '' ? 0 : Math.max(1, Number(e.target.value) || 0))
+              }
               className="input-field !bg-white"
             />
           </div>
@@ -587,8 +747,13 @@ export const StaffAndRoomsTab: React.FC = () => {
               min={1}
               max={2000}
               required
-              value={totalRoomsInput}
-              onChange={(e) => setTotalRoomsInput(Math.max(1, Number(e.target.value) || 1))}
+              placeholder="e.g. 12"
+              value={totalRoomsInput > 0 ? totalRoomsInput : ''}
+              onChange={(e) =>
+                setTotalRoomsInput(
+                  e.target.value === '' ? 0 : Math.max(1, Number(e.target.value) || 0)
+                )
+              }
               className="input-field !bg-white"
             />
           </div>
@@ -604,6 +769,7 @@ export const StaffAndRoomsTab: React.FC = () => {
             >
               <option value="1000">1001, 1002, 1003... (1000-series)</option>
               <option value="100">101, 102, 103... (100-series)</option>
+              <option value="10">1, 2, 3... (10-series)</option>
             </select>
           </div>
 
@@ -619,122 +785,342 @@ export const StaffAndRoomsTab: React.FC = () => {
 
         {/* Per-Floor Editable Room Fields */}
         <div className="space-y-4">
-          {Array.from(
-            {
-              length: Math.max(
-                totalFloors,
-                draftRooms.reduce((m, r) => Math.max(m, r.floor), 1)
-              ),
-            },
-            (_, i) => i + 1
-          ).map((floorNum) => {
-            const floorRooms = draftRooms.filter((r) => r.floor === floorNum);
-            return (
-              <div
-                key={floorNum}
-                className="rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DACB] pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#111111] px-2.5 py-1 text-xs font-bold text-[#F5D061]">
-                      <Layers className="h-3.5 w-3.5 text-[#C89B3C]" />
-                      Floor {floorNum}
-                    </span>
-                    <span className="text-xs font-semibold text-neutral-700">
-                      {floorRooms.length} {floorRooms.length === 1 ? 'room' : 'rooms'}
-                    </span>
+          {totalFloors === 0 && draftRooms.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#DFC484] bg-[#F9F6F0] px-4 py-8 text-center text-xs text-neutral-600">
+              No floors or rooms configured yet. Enter the number of floors and total rooms above
+              and click <strong>Generate Room Fields</strong> to set up the hotel layout.
+            </div>
+          ) : (
+            Array.from(
+              {
+                length: Math.max(
+                  totalFloors,
+                  draftRooms.reduce((m, r) => Math.max(m, r.floor), 0)
+                ),
+              },
+              (_, i) => i + 1
+            ).map((floorNum) => {
+              const floorRooms = draftRooms.filter((r) => r.floor === floorNum);
+              return (
+                <div
+                  key={floorNum}
+                  className="rounded-2xl border border-[#E2DACB] bg-[#F9F6F0] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DACB] pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#111111] px-2.5 py-1 text-xs font-bold text-[#F5D061]">
+                        <Layers className="h-3.5 w-3.5 text-[#C89B3C]" />
+                        Floor {floorNum}
+                      </span>
+                      <span className="text-xs font-semibold text-neutral-700">
+                        {floorRooms.length} {floorRooms.length === 1 ? 'room' : 'rooms'}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleAddRoomOnFloor(floorNum)}
+                      className="btn-outline !py-1 !px-3 !text-xs"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Room to Floor {floorNum}
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleAddRoomOnFloor(floorNum)}
-                    className="btn-outline !py-1 !px-3 !text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Room to Floor {floorNum}
-                  </button>
-                </div>
-
-                {floorRooms.length === 0 ? (
-                  <p className="text-xs text-neutral-600 py-2">
-                    No room fields on Floor {floorNum} yet. Click{' '}
-                    <strong>Add Room to Floor {floorNum}</strong> or use{' '}
-                    <strong>Generate Room Fields</strong> above.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                    {floorRooms.map((room, idx) => (
-                      <div
-                        key={room.key}
-                        className="rounded-xl border border-[#DFC484] bg-white p-2.5 space-y-2 shadow-sm"
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="text-[11px] font-bold text-neutral-500">
-                            Room #{idx + 1}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                room.status === 'occupied'
+                  {floorRooms.length === 0 ? (
+                    <p className="text-xs text-neutral-600 py-2">
+                      No room fields on Floor {floorNum} yet. Click{' '}
+                      <strong>Add Room to Floor {floorNum}</strong> or use{' '}
+                      <strong>Generate Room Fields</strong> above.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                      {floorRooms.map((room, idx) => (
+                        <div
+                          key={room.key}
+                          className="rounded-xl border border-[#DFC484] bg-white p-2.5 space-y-2 shadow-sm"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-[11px] font-bold text-neutral-500">
+                              Room #{idx + 1}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${room.status === 'occupied'
                                   ? 'bg-[#111111] text-[#F5D061]'
                                   : 'bg-emerald-100 text-emerald-900'
-                              }`}
-                            >
-                              {room.status}
-                            </span>
-                            {room.status !== 'occupied' && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveRoomSlot(room.key)}
-                                title="Remove room field"
-                                className="rounded p-0.5 text-red-600 hover:bg-red-50"
+                                  }`}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
+                                {room.status}
+                              </span>
+                              {!room.key.startsWith('gen-') &&
+                                !room.key.startsWith('add-') &&
+                                room.roomNumber.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRoomQrModalTarget({
+                                        open: true,
+                                        roomNumber: room.roomNumber.trim(),
+                                      })
+                                    }
+                                    title={`View permanent QR code for Room ${room.roomNumber}`}
+                                    className="rounded p-0.5 text-[#9A7018] hover:bg-[#FBF5E6]"
+                                  >
+                                    <QrCode className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              {room.status !== 'occupied' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRoomSlot(room.key)}
+                                  title="Remove room field"
+                                  className="rounded p-0.5 text-red-600 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              required
+                              disabled={room.status === 'occupied'}
+                              placeholder="e.g. 1001"
+                              value={room.roomNumber}
+                              onChange={(e) =>
+                                handleRoomSlotChange(room.key, { roomNumber: e.target.value })
+                              }
+                              className="input-field !py-1.5 !px-2.5 !text-xs font-bold disabled:opacity-60"
+                            />
+                            <select
+                              value={room.roomType}
+                              onChange={(e) =>
+                                handleRoomSlotChange(room.key, {
+                                  roomType: e.target.value as
+                                    | 'standard'
+                                    | 'deluxe'
+                                    | 'suite'
+                                    | 'executive',
+                                })
+                              }
+                              className="input-field !py-1.5 !px-2 !text-xs"
+                            >
+                              <option value="standard">Standard</option>
+                              <option value="deluxe">Deluxe</option>
+                              <option value="executive">Executive</option>
+                              <option value="suite">Suite</option>
+                            </select>
                           </div>
                         </div>
-
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <input
-                            type="text"
-                            required
-                            disabled={room.status === 'occupied'}
-                            placeholder="e.g. 1001"
-                            value={room.roomNumber}
-                            onChange={(e) =>
-                              handleRoomSlotChange(room.key, { roomNumber: e.target.value })
-                            }
-                            className="input-field !py-1.5 !px-2.5 !text-xs font-bold disabled:opacity-60"
-                          />
-                          <select
-                            value={room.roomType}
-                            onChange={(e) =>
-                              handleRoomSlotChange(room.key, {
-                                roomType: e.target.value as
-                                  | 'standard'
-                                  | 'deluxe'
-                                  | 'suite'
-                                  | 'executive',
-                              })
-                            }
-                            className="input-field !py-1.5 !px-2 !text-xs"
-                          >
-                            <option value="standard">Standard</option>
-                            <option value="deluxe">Deluxe</option>
-                            <option value="executive">Executive</option>
-                            <option value="suite">Suite</option>
-                          </select>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </form>
+
+      {/* 4. Mobile & Telegram Department Alert Setup */}
+      <div className="card-surface p-6 space-y-5 border-t-4 border-t-[#111111]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DACB] pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
+              <Smartphone className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-serif text-lg font-bold text-[#111111]">
+                Mobile & Telegram Alert Setup
+              </h3>
+              <p className="text-xs text-neutral-600">
+                Notify staff on their phones immediately via Telegram (works on local Wi-Fi too)
+                and PWA Lock-Screen Push.
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-bold ${telegramBotConfigured
+                ? 'bg-emerald-100 text-emerald-900'
+                : 'bg-amber-100 text-amber-900'
+              }`}
+          >
+            {telegramBotConfigured
+              ? `Telegram Bot Connected (${telegramBotMasked || 'Active'})`
+              : 'Telegram Bot Not Connected'}
+          </span>
+        </div>
+
+        {/* Step 1: Save Telegram Bot Token */}
+        <form
+          onSubmit={(e) => void handleSaveTelegramBot(e)}
+          className="rounded-2xl border border-[#DFC484] bg-[#FBF5E6]/70 p-4 space-y-3"
+        >
+          <div className="text-xs font-bold text-[#111111]">
+            Step 1: Paste Bot Token from Telegram @BotFather
+          </div>
+          {/* <p className="text-xs text-neutral-600 leading-relaxed">
+            In Telegram, message <strong>@BotFather</strong> → <code>/newbot</code> → copy the bot
+            token and save it below. Then send <code>/start</code> to your bot (or add it to each
+            department’s Telegram group).
+          </p> */}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="password"
+              value={telegramBotTokenInput}
+              onChange={(e) => setTelegramBotTokenInput(e.target.value)}
+              placeholder={
+                telegramBotConfigured
+                  ? 'Enter new Bot Token to replace current one...'
+                  : 'e.g. 7412345678:AAH...'
+              }
+              className="input-field !bg-white flex-1 min-w-[240px]"
+            />
+            <button type="submit" disabled={savingBot} className="btn-gold !py-2.5 !px-5 !text-xs">
+              {savingBot ? 'Saving...' : 'Save Bot Token'}
+            </button>
+            {telegramBotConfigured && (
+              <button
+                type="button"
+                disabled={discoveringChats}
+                onClick={() => void handleDiscoverTelegramChats()}
+                className="btn-outline !text-xs !text-[#9A7018]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {discoveringChats ? 'Scanning...' : 'Find Recent Telegram Chats'}
+              </button>
+            )}
+          </div>
+
+          {discoveredChats.length > 0 ? (
+            <div className="rounded-xl border border-[#E2DACB] bg-white p-3 space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#9A7018]">
+                Discovered Chats (tap a department to assign automatically):
+              </div>
+              <div className="space-y-2">
+                {discoveredChats.map((c) => (
+                  <div
+                    key={c.chatId}
+                    className="rounded-lg border border-[#DFC484] bg-[#F9F6F0] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#111111]"
+                  >
+                    <div>
+                      <strong>{c.label}</strong> ({c.type}):{' '}
+                      <code className="font-mono font-bold text-[#9A7018]">{c.chatId}</code>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Assign ${c.label} to department`}
+                        defaultValue=""
+                        onChange={(e) => {
+                          const code = e.target.value;
+                          if (!code) return;
+                          setDeptTelegramIds((prev) => ({ ...prev, [code]: c.chatId }));
+                          void handleSaveDeptTelegram(code, c.chatId);
+                        }}
+                        className="input-field !w-auto !py-1 !px-2 !text-xs font-semibold !bg-white"
+                      >
+                        <option value="">Assign to Department…</option>
+                        {departments.map((d) => (
+                          <option key={d.code} value={d.code}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            hasScannedChats && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+                <div className="font-bold">No recent chats detected yet for your bot.</div>
+                <div>
+                  1. Open{' '}
+                  <a
+                    href="https://t.me/SignatureRequestBot"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold underline"
+                  >
+                    t.me/SignatureRequestBot
+                  </a>{' '}
+                  in Telegram and tap <strong>Start</strong> (sends <code>/start</code>).
+                </div>
+                <div>
+                  2. For a <strong>Group</strong>, add <code>@SignatureRequestBot</code> to the
+                  group and send <code>/start@SignatureRequestBot</code> inside that group.
+                </div>
+                <div>
+                  3. Click <strong>Find Recent Telegram Chats</strong> again—your Chat ID will appear
+                  here immediately! (Or message <code>@userinfobot</code> on Telegram for your
+                  personal numeric ID.)
+                </div>
+              </div>
+            )
+          )}
+        </form>
+
+        {/* Step 2: Assign Telegram Chat ID per Department */}
+        <div className="space-y-2.5">
+          <div className="text-xs font-bold text-[#111111]">
+            Step 2: Department Telegram Groups / Staff Chat IDs
+          </div>
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {departments.map((dept) => (
+              <div
+                key={dept.code}
+                className="rounded-xl border border-[#E2DACB] bg-[#F9F6F0] p-3 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="min-w-[120px]">
+                  <div className="text-xs font-bold text-[#111111]">{dept.label}</div>
+                  <div className="text-[10px] font-mono text-neutral-500">{dept.code}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[210px]">
+                  <input
+                    type="text"
+                    value={deptTelegramIds[dept.code] ?? ''}
+                    onChange={(e) =>
+                      setDeptTelegramIds((prev) => ({ ...prev, [dept.code]: e.target.value }))
+                    }
+                    placeholder="Chat / Group ID"
+                    className="input-field !bg-white !py-1.5 !px-2.5 !text-xs flex-1 min-w-[110px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveDeptTelegram(dept.code)}
+                    className="btn-outline !text-xs"
+                  >
+                    Save
+                  </button>
+                  {telegramBotConfigured && (deptTelegramIds[dept.code] || '').trim() && (
+                    <button
+                      type="button"
+                      onClick={() => void handleTestDeptTelegram(dept.code)}
+                      className="btn-outline !text-xs !text-[#9A7018]"
+                    >
+                      <Send className="h-3 w-3" />
+                      Test
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {roomQrModalTarget.open && (
+        <RoomQrDirectoryModal
+          canRegenerate
+          initialRoomNumber={roomQrModalTarget.roomNumber}
+          onClose={() => setRoomQrModalTarget({ open: false, roomNumber: null })}
+        />
+      )}
     </div>
   );
 };

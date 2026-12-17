@@ -1,5 +1,6 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import { DEPARTMENT_CODE_REGEX } from '../../constants';
+import { createCompressedTextField } from '../../utils/dbCompression';
 import { IDepartment } from './departments.types';
 
 export interface IDepartmentDocument extends Omit<IDepartment, '_id'>, Document {}
@@ -21,16 +22,16 @@ const departmentSchema = new Schema<IDepartmentDocument>(
       trim: true,
       maxlength: 80,
     },
-    description: {
-      type: String,
-      trim: true,
-      default: '',
-      maxlength: 300,
-    },
+    description: createCompressedTextField({ maxLength: 300, defaultValue: '' }),
     contactExtension: {
       type: String,
       trim: true,
       maxlength: 20,
+    },
+    telegramChatId: {
+      type: String,
+      trim: true,
+      maxlength: 64,
     },
     isActive: {
       type: Boolean,
@@ -38,8 +39,14 @@ const departmentSchema = new Schema<IDepartmentDocument>(
       index: true,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    versionKey: false,
+    toJSON: { getters: true },
+    toObject: { getters: true },
+  }
 );
 
 export const DepartmentModel: Model<IDepartmentDocument> =
-  mongoose.models.Department || mongoose.model<IDepartmentDocument>('Department', departmentSchema);
+  mongoose.models.Department ||
+  mongoose.model<IDepartmentDocument>('Department', departmentSchema);

@@ -167,11 +167,11 @@ export const ReceptionPortalPage: React.FC = () => {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2.5 mb-6">
+      <div className="flex flex-wrap items-center gap-6 mb-6 border-b border-[#E2DACB] pb-1">
         <button
           type="button"
           onClick={() => setActiveTab('stays')}
-          className={activeTab === 'stays' ? 'btn-black' : 'btn-outline'}
+          className={activeTab === 'stays' ? 'btn-text-tab-active' : 'btn-text-tab'}
         >
           <QrCode className="h-4 w-4 text-[#C89B3C]" />
           Check-In & Guest QR Codes
@@ -180,13 +180,13 @@ export const ReceptionPortalPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('desk_queue')}
-          className={activeTab === 'desk_queue' ? 'btn-black' : 'btn-outline'}
+          className={activeTab === 'desk_queue' ? 'btn-text-tab-active' : 'btn-text-tab'}
         >
           <ConciergeBell className="h-4 w-4 text-[#C89B3C]" />
           Reception Requests
           {openReceptionCount > 0 && (
-            <span className="rounded-full bg-[#C89B3C] px-2 py-0.5 text-xs font-bold text-[#111111]">
-              {openReceptionCount}
+            <span className="text-xs font-extrabold text-[#9A7018]">
+              ({openReceptionCount})
             </span>
           )}
         </button>

@@ -16,6 +16,7 @@ import {
 import { StaffJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
 import { getActiveDepartmentsForRouting } from '../departments/departments.service';
+import { dispatchStaffMobileNotifications } from '../notifications/notifications.service';
 import { IServiceRequestDocument, ServiceRequestModel } from './requests.model';
 import {
   CreateManualRequestInput,
@@ -74,6 +75,7 @@ export const createRoutedServiceRequest = async (
 
   emitToDepartmentAndAdmins(params.department, SOCKET_EVENTS.REQUEST_CREATED, created);
   emitToStay(params.stayId, SOCKET_EVENTS.REQUEST_CREATED, created);
+  void dispatchStaffMobileNotifications(created).catch(() => undefined);
 
   return created;
 };
@@ -158,7 +160,9 @@ export const updateServiceRequestStatus = async (
   }
 
   if (input.status === REQUEST_STATUS.COMPLETED) {
-    reqDoc.completedAt = new Date();
+    const completedNow = new Date();
+    reqDoc.completedAt = completedNow;
+    reqDoc.expiresAt = new Date(completedNow.getTime() + 60 * 24 * 60 * 60 * 1000);
     if (mongoose.isValidObjectId(staff.sub)) {
       reqDoc.completedBy = new mongoose.Types.ObjectId(staff.sub);
     }
@@ -217,6 +221,7 @@ export const reassignServiceRequest = async (
   emitToDepartment(targetDepartment, SOCKET_EVENTS.REQUEST_CREATED, reqDoc);
   emitToAdmins(SOCKET_EVENTS.REQUEST_REASSIGNED, reqDoc);
   emitToStay(String(reqDoc.stayId), SOCKET_EVENTS.REQUEST_STATUS_UPDATED, reqDoc);
+  void dispatchStaffMobileNotifications(reqDoc).catch(() => undefined);
 
   return reqDoc;
 };

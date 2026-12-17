@@ -136,10 +136,10 @@ export const StaffLoginPage: React.FC = () => {
         <div className="absolute top-6 left-6 animate-gentle-float">
           <Link
             to="/"
-            className="inline-flex items-center gap-2.5 rounded-xl bg-[#111111]/88 backdrop-blur-md border border-[#C89B3C]/80 px-4 py-2.5 text-white shadow-2xl hover:bg-[#111111] hover:-translate-y-0.5 transition"
+            className="inline-flex items-center gap-2.5 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] hover:scale-105 transition-transform duration-200"
           >
-            <Building2 className="h-4 w-4 text-[#C89B3C]" />
-            <span className="font-serif text-sm font-bold tracking-wide">
+            <Building2 className="h-5 w-5 text-[#F5D061]" />
+            <span className="font-serif text-base font-bold tracking-wide">
               Hotel Signature Inn
             </span>
           </Link>
@@ -163,22 +163,19 @@ export const StaffLoginPage: React.FC = () => {
             <p className="text-sm text-neutral-600 mt-1">
               {mode === 'login'
                 ? 'Sign in to access Reception, Department Queues, or Admin.'
-                : 'Register a new staff member directly into MongoDB Atlas.'}
+                : 'Register a new hotel staff account.'}
             </p>
           </div>
 
-          {/* High-Contrast Sign In / Create Account Switcher */}
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-white p-1.5 border border-[#E2DACB] shadow-sm">
+          {/* Boxless Sign In / Create Account Text Switcher */}
+          <div className="flex items-center gap-6 border-b border-[#E2DACB] pb-1">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError(null);
               }}
-              className={`rounded-lg py-2.5 text-xs font-bold transition ${mode === 'login'
-                ? 'bg-[#111111] text-white shadow'
-                : 'bg-transparent text-[#111111] hover:bg-[#F9F6F0]'
-                }`}
+              className={mode === 'login' ? 'btn-text-tab-active' : 'btn-text-tab'}
             >
               Sign In
             </button>
@@ -188,10 +185,7 @@ export const StaffLoginPage: React.FC = () => {
                 setMode('register');
                 setError(null);
               }}
-              className={`rounded-lg py-2.5 text-xs font-bold transition ${mode === 'register'
-                ? 'bg-[#C89B3C] text-[#111111] shadow'
-                : 'bg-transparent text-[#111111] hover:bg-[#F9F6F0]'
-                }`}
+              className={mode === 'register' ? 'btn-text-tab-active' : 'btn-text-tab'}
             >
               Create Account
             </button>

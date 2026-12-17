@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { asyncHandler, sendSuccess } from '../../utils/apiResponse';
 import {
+  clearRoomLayout,
   createRoom,
   deleteRoom,
   getRoomLayout,
@@ -23,6 +24,11 @@ export const getRoomLayoutController = asyncHandler(async (_req: Request, res: R
 export const saveRoomLayoutController = asyncHandler(async (req: Request, res: Response) => {
   const layout = await saveRoomLayout(req.body);
   return sendSuccess(res, layout, 'Hotel floors and rooms saved successfully');
+});
+
+export const clearRoomLayoutController = asyncHandler(async (_req: Request, res: Response) => {
+  const layout = await clearRoomLayout();
+  return sendSuccess(res, layout, 'Hotel floors and rooms cleared successfully');
 });
 
 export const createRoomController = asyncHandler(async (req: Request, res: Response) => {

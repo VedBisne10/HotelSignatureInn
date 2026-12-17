@@ -1,90 +1,13 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import { getCurrentRlsActor } from '../../middleware/rlsContext';
-import { IHotel, IHotelTiming, IMenuImage } from './hotels.types';
+import {
+  bufferToImageDataUrl,
+  createCompressedTextField,
+} from '../../utils/dbCompression';
+import { IHotelTiming, IMenuImage } from './hotels.types';
 
-export interface IHotelDocument extends Omit<IHotel, '_id'>, Document {}
 export interface IMenuImageDocument extends Omit<IMenuImage, '_id'>, Document {}
 export interface IHotelTimingDocument extends Omit<IHotelTiming, '_id'>, Document {}
-
-const hotelSchema = new Schema<IHotelDocument>(
-  {
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 120,
-    },
-    code: {
-      type: String,
-      required: true,
-      unique: true,
-      uppercase: true,
-      trim: true,
-      maxlength: 24,
-    },
-    address: {
-      type: String,
-      trim: true,
-      maxlength: 300,
-    },
-    phone: {
-      type: String,
-      trim: true,
-      maxlength: 40,
-    },
-    email: {
-      type: String,
-      trim: true,
-      lowercase: true,
-      maxlength: 120,
-    },
-    wifiSsid: {
-      type: String,
-      trim: true,
-      maxlength: 80,
-    },
-    wifiPassword: {
-      type: String,
-      trim: true,
-      maxlength: 80,
-    },
-    aboutDescription: {
-      type: String,
-      trim: true,
-      maxlength: 3000,
-    },
-    checkInTime: {
-      type: String,
-      default: '14:00',
-    },
-    checkOutTime: {
-      type: String,
-      default: '11:00',
-    },
-    defaultCurrency: {
-      type: String,
-      default: 'USD',
-      uppercase: true,
-      trim: true,
-      maxlength: 8,
-    },
-    totalFloors: {
-      type: Number,
-      min: 1,
-      max: 100,
-    },
-    totalRooms: {
-      type: Number,
-      min: 1,
-      max: 2000,
-    },
-    isActive: {
-      type: Boolean,
-      default: true,
-    },
-  },
-  { timestamps: true }
-);
 
 const menuImageSchema = new Schema<IMenuImageDocument>(
   {
@@ -95,9 +18,25 @@ const menuImageSchema = new Schema<IMenuImageDocument>(
       default: 'Menu Page',
       maxlength: 120,
     },
+    imageData: {
+      type: Buffer,
+    },
+    mimeType: {
+      type: String,
+      enum: ['image/webp', 'image/jpeg', 'image/png'],
+      default: 'image/webp',
+    },
+    originalBytes: {
+      type: Number,
+      min: 0,
+    },
+    compressedBytes: {
+      type: Number,
+      min: 0,
+    },
+    // Legacy fallback field only if older doc existed before Buffer migration
     imageDataUrl: {
       type: String,
-      required: true,
     },
     sortOrder: {
       type: Number,
@@ -114,13 +53,24 @@ const menuImageSchema = new Schema<IMenuImageDocument>(
       ref: 'Employee',
     },
   },
-  { timestamps: true }
+  { timestamps: true, versionKey: false }
 );
 
 menuImageSchema.index({ isActive: 1, sortOrder: 1, createdAt: 1 });
 menuImageSchema.set('toJSON', {
-  transform: (_doc, ret) => {
+  transform: (doc, ret) => {
     const obj = ret as unknown as Record<string, unknown>;
+    const rawImage = (doc as unknown as { imageData?: unknown })?.imageData ?? obj.imageData;
+    if (rawImage) {
+      const dataUrl = bufferToImageDataUrl(
+        rawImage,
+        typeof obj.mimeType === 'string' ? obj.mimeType : 'image/webp'
+      );
+      if (dataUrl) {
+        obj.imageDataUrl = dataUrl;
+      }
+      delete obj.imageData;
+    }
     if (getCurrentRlsActor()?.actorType === 'guest') {
       delete obj.uploadedBy;
     }
@@ -149,12 +99,7 @@ const hotelTimingSchema = new Schema<IHotelTimingDocument>(
       trim: true,
       maxlength: 32,
     },
-    details: {
-      type: String,
-      trim: true,
-      default: '',
-      maxlength: 500,
-    },
+    details: createCompressedTextField({ maxLength: 500, defaultValue: '' }),
     sortOrder: {
       type: Number,
       default: 0,
@@ -170,11 +115,16 @@ const hotelTimingSchema = new Schema<IHotelTimingDocument>(
       ref: 'Employee',
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    versionKey: false,
+    toObject: { getters: true },
+  }
 );
 
 hotelTimingSchema.index({ isActive: 1, sortOrder: 1, createdAt: 1 });
 hotelTimingSchema.set('toJSON', {
+  getters: true,
   transform: (_doc, ret) => {
     const obj = ret as unknown as Record<string, unknown>;
     if (getCurrentRlsActor()?.actorType === 'guest') {
@@ -184,9 +134,6 @@ hotelTimingSchema.set('toJSON', {
     return obj;
   },
 });
-
-export const HotelModel: Model<IHotelDocument> =
-  mongoose.models.Hotel || mongoose.model<IHotelDocument>('Hotel', hotelSchema);
 
 export const MenuImageModel: Model<IMenuImageDocument> =
   mongoose.models.MenuImage || mongoose.model<IMenuImageDocument>('MenuImage', menuImageSchema);

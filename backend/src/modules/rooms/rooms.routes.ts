@@ -4,6 +4,7 @@ import { authenticateStaff } from '../../middleware/authenticate';
 import { authorizeRoles } from '../../middleware/authorize';
 import { validateRequest } from '../../middleware/validateRequest';
 import {
+  clearRoomLayoutController,
   createRoomController,
   deleteRoomController,
   getRoomLayoutController,
@@ -39,6 +40,12 @@ roomsRouter.put(
   authorizeRoles(ROLES.ADMIN),
   validateRequest({ body: saveRoomLayoutBodySchema }),
   saveRoomLayoutController
+);
+
+roomsRouter.delete(
+  '/layout',
+  authorizeRoles(ROLES.ADMIN),
+  clearRoomLayoutController
 );
 
 roomsRouter.post(

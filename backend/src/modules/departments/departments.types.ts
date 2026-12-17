@@ -7,6 +7,7 @@ export interface IDepartment {
   name: string;
   description: string;
   contactExtension?: string;
+  telegramChatId?: string;
   isActive: boolean;
   createdAt?: Date;
   updatedAt?: Date;

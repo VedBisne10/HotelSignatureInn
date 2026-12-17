@@ -107,16 +107,21 @@ export interface ServiceRequest {
 export interface QRCodeRecord {
   _id: string;
   qrToken: string;
-  stayId: string;
-  guestMemberId: string;
   roomNumber: string;
-  guestFirstName: string;
-  guestLastName: string;
+  roomId?: string;
+  stayId?: string;
+  guestMemberId?: string;
+  guestFirstName?: string;
+  guestLastName?: string;
   guestChatUrl: string;
   qrDataUrl?: string;
-  status: 'active' | 'revoked' | 'expired';
-  expiresAt: string;
+  status: 'active' | 'inactive' | 'revoked' | 'expired';
+  expiresAt?: string;
+  activatedAt?: string;
   revokedAt?: string;
+  floor?: number;
+  roomType?: string;
+  activeGuestNames?: string;
 }
 
 export interface StayGuestMember {

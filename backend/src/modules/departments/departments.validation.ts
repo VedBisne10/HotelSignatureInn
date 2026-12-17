@@ -19,12 +19,14 @@ export const createDepartmentBodySchema = z.object({
   code: departmentCodeSchema.optional(),
   description: z.string().trim().max(300).optional().default(''),
   contactExtension: z.string().trim().max(20).optional(),
+  telegramChatId: z.string().trim().max(64).optional(),
 });
 
 export const updateDepartmentBodySchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   description: z.string().trim().max(300).optional(),
   contactExtension: z.string().trim().max(20).optional(),
+  telegramChatId: z.string().trim().max(64).optional(),
   isActive: z.boolean().optional(),
 });
 

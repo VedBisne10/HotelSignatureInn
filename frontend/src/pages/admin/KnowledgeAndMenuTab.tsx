@@ -32,8 +32,8 @@ interface StagedMenuFile {
 }
 
 /**
- * Reads an uploaded menu photo and preserves crisp readable text up to 1800px
- * while compressing oversized raw camera photos so uploads to MongoDB Atlas stay fast.
+ * Always compresses uploaded menu images via `<canvas>` to crisp WebP (`<= 1400px`)
+ * before uploading so MongoDB Atlas 512 MB storage stays ultra-lean while keeping menu text sharp.
  */
 const prepareMenuImageDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -47,16 +47,10 @@ const prepareMenuImageDataUrl = (file: File): Promise<string> => {
     reader.onerror = () => reject(new Error(`Failed to read "${file.name}".`));
     reader.onload = () => {
       const rawDataUrl = String(reader.result || '');
-      // Keep sharp small/medium images untouched
-      if (file.size <= 1_800_000) {
-        resolve(rawDataUrl);
-        return;
-      }
-
       const img = new Image();
       img.onerror = () => reject(new Error(`Could not decode image "${file.name}".`));
       img.onload = () => {
-        const maxDim = 1800;
+        const maxDim = 1400;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           const ratio = Math.min(maxDim / width, maxDim / height);
@@ -77,7 +71,12 @@ const prepareMenuImageDataUrl = (file: File): Promise<string> => {
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.88));
+
+        const webpDataUrl = canvas.toDataURL('image/webp', 0.76);
+        const encoded = webpDataUrl.startsWith('data:image/webp')
+          ? webpDataUrl
+          : canvas.toDataURL('image/jpeg', 0.78);
+        resolve(encoded.length < rawDataUrl.length ? encoded : rawDataUrl);
       };
       img.src = rawDataUrl;
     };
@@ -381,11 +380,11 @@ export const KnowledgeAndMenuTab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-5">
           <button
             type="button"
             onClick={() => setSubTab('menu_images')}
-            className={subTab === 'menu_images' ? 'btn-black !py-2 !px-3.5 !text-xs' : 'btn-outline !py-2 !px-3.5 !text-xs'}
+            className={subTab === 'menu_images' ? 'btn-text-tab-active !text-xs' : 'btn-text-tab !text-xs'}
           >
             <ImagePlus className={`h-4 w-4 ${subTab === 'menu_images' ? 'text-[#C89B3C]' : 'text-[#9A7018]'}`} />
             Menu Images ({menuImages.length})
@@ -394,7 +393,7 @@ export const KnowledgeAndMenuTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setSubTab('timings')}
-            className={subTab === 'timings' ? 'btn-black !py-2 !px-3.5 !text-xs' : 'btn-outline !py-2 !px-3.5 !text-xs'}
+            className={subTab === 'timings' ? 'btn-text-tab-active !text-xs' : 'btn-text-tab !text-xs'}
           >
             <Clock className={`h-4 w-4 ${subTab === 'timings' ? 'text-[#C89B3C]' : 'text-[#9A7018]'}`} />
             Hotel Timings ({timings.length})
@@ -403,7 +402,7 @@ export const KnowledgeAndMenuTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setSubTab('about')}
-            className={subTab === 'about' ? 'btn-black !py-2 !px-3.5 !text-xs' : 'btn-outline !py-2 !px-3.5 !text-xs'}
+            className={subTab === 'about' ? 'btn-text-tab-active !text-xs' : 'btn-text-tab !text-xs'}
           >
             <Info className={`h-4 w-4 ${subTab === 'about' ? 'text-[#C89B3C]' : 'text-[#9A7018]'}`} />
             About the Hotel

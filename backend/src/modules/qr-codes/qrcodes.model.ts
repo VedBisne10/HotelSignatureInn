@@ -13,31 +13,32 @@ const qrCodeSchema = new Schema<IQRCodeDocument>(
       trim: true,
       index: true,
     },
-    stayId: {
-      type: Schema.Types.ObjectId,
-      ref: 'GuestSession',
-      required: true,
-      index: true,
-    },
-    guestMemberId: {
-      type: Schema.Types.ObjectId,
-      required: true,
-    },
     roomNumber: {
       type: String,
       required: true,
       trim: true,
       maxlength: 20,
+      index: true,
+    },
+    roomId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Room',
+    },
+    stayId: {
+      type: Schema.Types.ObjectId,
+      ref: 'GuestSession',
+      index: true,
+    },
+    guestMemberId: {
+      type: Schema.Types.ObjectId,
     },
     guestFirstName: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 80,
     },
     guestLastName: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 80,
     },
@@ -46,27 +47,31 @@ const qrCodeSchema = new Schema<IQRCodeDocument>(
       required: true,
       trim: true,
     },
+    // Intentionally NOT stored persistently when dynamically computed in memory (saves ~90% QR storage)
     qrDataUrl: {
       type: String,
     },
     status: {
       type: String,
-      enum: ['active', 'revoked', 'expired'],
-      default: 'active',
+      enum: ['active', 'inactive', 'revoked', 'expired'],
+      default: 'inactive',
       index: true,
     },
     expiresAt: {
       type: Date,
-      required: true,
-      index: true,
+    },
+    activatedAt: {
+      type: Date,
     },
     revokedAt: {
       type: Date,
     },
   },
-  { timestamps: true }
+  { timestamps: true, versionKey: false }
 );
 
+// NOTE: Permanent per-room QR records are NEVER deleted via TTL; they persist across stays
+// and toggle between `inactive` (unoccupied) and `active` (checked-in).
 qrCodeSchema.plugin(createMongooseRlsPlugin('QRCode'));
 
 export const QRCodeModel: Model<IQRCodeDocument> =

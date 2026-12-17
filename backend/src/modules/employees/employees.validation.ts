@@ -24,6 +24,7 @@ export const updateEmployeeBodySchema = z.object({
   role: z.enum([ROLES.ADMIN, ROLES.RECEPTION, ROLES.DEPARTMENT_STAFF]).optional(),
   department: departmentCodeSchema.optional(),
   phone: z.string().trim().max(30).optional(),
+  telegramChatId: z.string().trim().max(64).optional(),
   password: z.string().min(8).max(128).optional(),
   isActive: z.boolean().optional(),
 });

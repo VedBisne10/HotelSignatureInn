@@ -8,7 +8,7 @@ import { AppError } from '../../utils/apiResponse';
 import { signGuestToken, signStaffToken } from '../../utils/generateToken';
 import { EmployeeModel, hashStaffPassword } from '../employees/employees.model';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
-import { HotelModel } from '../hotels/hotels.model';
+import { KnowledgeItemModel } from '../knowledge-base/knowledgebase.model';
 import { QRCodeModel } from '../qr-codes/qrcodes.model';
 import {
   GuestVerifyInput,
@@ -176,22 +176,29 @@ export const inspectGuestQrToken = async (qrToken: string) =>
 
   const qrRecord = await QRCodeModel.findOne({ qrToken: qrToken.trim() });
   if (!qrRecord) {
-    throw new AppError('Invalid QR code. Please scan the QR code provided at Reception.', 404, 'QR_NOT_FOUND');
+    throw new AppError(
+      'Invalid room QR code. Please scan the QR stand inside your room or contact Reception.',
+      404,
+      'QR_NOT_FOUND'
+    );
   }
 
   const now = new Date();
-  if (qrRecord.status !== 'active' || qrRecord.expiresAt <= now) {
+  if (qrRecord.status !== 'active' || (qrRecord.expiresAt && qrRecord.expiresAt <= now)) {
     throw new AppError(
-      'This QR code has expired or been revoked. Please contact Reception if you are still checked in.',
+      `Room ${qrRecord.roomNumber}'s QR portal is currently inactive. It activates automatically as soon as Reception checks you into your room.`,
       410,
       'QR_EXPIRED_OR_REVOKED'
     );
   }
 
-  const stay = await GuestSessionModel.findById(qrRecord.stayId);
+  const stay = qrRecord.stayId
+    ? await GuestSessionModel.findById(qrRecord.stayId)
+    : await GuestSessionModel.findOne({ roomNumber: qrRecord.roomNumber, status: 'active' });
+
   if (!stay || stay.status !== 'active') {
     throw new AppError(
-      'Your stay has already been checked out. Thank you for staying with us!',
+      'This room currently has no active check-in or has already checked out. Thank you for staying with us!',
       410,
       'STAY_CHECKED_OUT'
     );
@@ -200,12 +207,12 @@ export const inspectGuestQrToken = async (qrToken: string) =>
   let resolvedHotelName = env.HOTEL_NAME;
   const canQueryHotel =
     mongoose.connection.readyState === 1 ||
-    'mock' in (HotelModel.findOne as unknown as Record<string, unknown>);
+    'mock' in (KnowledgeItemModel.findOne as unknown as Record<string, unknown>);
   if (canQueryHotel) {
     try {
-      const hotel = await HotelModel.findOne({ isActive: true }).select('name');
-      if (hotel?.name?.trim()) {
-        resolvedHotelName = hotel.name.trim();
+      const hotel = await KnowledgeItemModel.findOne({ category: 'hotel_profile' }).select('hotelName');
+      if (hotel?.hotelName?.trim()) {
+        resolvedHotelName = hotel.hotelName.trim();
       }
     } catch {
       // Fall back to configured HOTEL_NAME
@@ -215,7 +222,7 @@ export const inspectGuestQrToken = async (qrToken: string) =>
     return {
       valid: true,
       hotelName: resolvedHotelName,
-      expiresAt: qrRecord.expiresAt,
+      expiresAt: qrRecord.expiresAt || stay.expectedCheckOutAt,
     };
   });
 
@@ -229,19 +236,22 @@ export const verifyGuestQrAccess = async ({
 
   const qrRecord = await QRCodeModel.findOne({ qrToken: qrToken.trim() });
   if (!qrRecord) {
-    throw new AppError('Invalid QR code.', 401, 'INVALID_QR_TOKEN');
+    throw new AppError('Invalid room QR code.', 401, 'INVALID_QR_TOKEN');
   }
 
   const now = new Date();
-  if (qrRecord.status !== 'active' || qrRecord.expiresAt <= now) {
+  if (qrRecord.status !== 'active' || (qrRecord.expiresAt && qrRecord.expiresAt <= now)) {
     throw new AppError(
-      'This QR code has expired upon check-out or been revoked by Reception.',
+      `Room ${qrRecord.roomNumber}'s QR portal is currently inactive. Please check in at Reception to activate your room portal.`,
       410,
       'QR_EXPIRED_OR_REVOKED'
     );
   }
 
-  const stay = await GuestSessionModel.findById(qrRecord.stayId);
+  const stay = qrRecord.stayId
+    ? await GuestSessionModel.findById(qrRecord.stayId)
+    : await GuestSessionModel.findOne({ roomNumber: qrRecord.roomNumber, status: 'active' });
+
   if (!stay || stay.status !== 'active') {
     throw new AppError(
       'Your stay has been checked out. Please contact Reception for assistance.',
@@ -251,9 +261,12 @@ export const verifyGuestQrAccess = async ({
   }
 
   const normalizedRoom = roomNumber.trim().toLowerCase();
-  if (stay.roomNumber.trim().toLowerCase() !== normalizedRoom) {
+  if (
+    qrRecord.roomNumber.trim().toLowerCase() !== normalizedRoom ||
+    stay.roomNumber.trim().toLowerCase() !== normalizedRoom
+  ) {
     throw new AppError(
-      'Room number or last name does not match this QR code.',
+      'Room number or last name does not match this room QR code.',
       401,
       'INVALID_GUEST_CREDENTIALS'
     );
@@ -261,14 +274,15 @@ export const verifyGuestQrAccess = async ({
 
   const normalizedLastName = lastName.trim().toLowerCase();
 
-  // Prefer the exact guest member assigned to this QR code, falling back to any active
-  // registered guest member sharing the same stay whose last name matches.
-  const qrAssignedMember = stay.guests.find(
-    (g) =>
-      String(g._id) === String(qrRecord.guestMemberId) &&
-      g.isActive &&
-      g.lastName.trim().toLowerCase() === normalizedLastName
-  );
+  // Match any active guest registered under this room's check-in whose last name matches
+  const qrAssignedMember = qrRecord.guestMemberId
+    ? stay.guests.find(
+        (g) =>
+          String(g._id) === String(qrRecord.guestMemberId) &&
+          g.isActive &&
+          g.lastName.trim().toLowerCase() === normalizedLastName
+      )
+    : undefined;
 
   const matchedMember =
     qrAssignedMember ||
@@ -278,7 +292,7 @@ export const verifyGuestQrAccess = async ({
 
   if (!matchedMember) {
     throw new AppError(
-      'Room number or last name does not match this QR code.',
+      'Room number or last name does not match this room QR code.',
       401,
       'INVALID_GUEST_CREDENTIALS'
     );
@@ -329,7 +343,11 @@ export const validateActiveGuestSession = async (
         qrToken: payload.qrToken,
         stayId: payload.stayId,
         status: 'active',
-        expiresAt: { $gt: now },
+        $or: [
+          { expiresAt: { $exists: false } },
+          { expiresAt: null },
+          { expiresAt: { $gt: now } },
+        ],
       }),
       GuestSessionModel.exists({
         _id: payload.stayId,

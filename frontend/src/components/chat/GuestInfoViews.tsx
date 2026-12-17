@@ -48,7 +48,7 @@ export const GuestMenuView: React.FC<{
         <button
           type="button"
           onClick={onGoToOrderChat}
-          className="btn-gold !py-2.5 !px-4 !text-xs shrink-0"
+          className="btn-outline !text-xs !text-[#9A7018] shrink-0"
         >
           <MessageSquare className="h-4 w-4" />
           Order on Request (Chat) →
@@ -123,7 +123,7 @@ export const GuestMenuView: React.FC<{
             <button
               type="button"
               onClick={onGoToOrderChat}
-              className="btn-black !py-2.5 !px-4 !text-xs"
+              className="btn-outline !text-xs"
             >
               <MessageSquare className="h-4 w-4 text-[#C89B3C]" />
               Go to Request (Chat) →

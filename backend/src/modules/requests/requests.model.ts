@@ -6,9 +6,12 @@ import {
   REQUEST_STATUS,
 } from '../../constants';
 import { createMongooseRlsPlugin, getCurrentRlsActor } from '../../middleware/rlsContext';
+import { createCompressedTextField } from '../../utils/dbCompression';
 import { IServiceRequest } from './requests.types';
 
-export interface IServiceRequestDocument extends Omit<IServiceRequest, '_id'>, Document {}
+export interface IServiceRequestDocument extends Omit<IServiceRequest, '_id'>, Document {
+  expiresAt?: Date;
+}
 
 export const generateTicketNumber = (): string => {
   const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, '');
@@ -63,12 +66,7 @@ const serviceRequestSchema = new Schema<IServiceRequestDocument>(
       trim: true,
       maxlength: 600,
     },
-    originalGuestText: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 1500,
-    },
+    originalGuestText: createCompressedTextField({ maxLength: 1500, required: true }),
     detectedLanguage: {
       type: String,
       default: 'en',
@@ -111,13 +109,17 @@ const serviceRequestSchema = new Schema<IServiceRequestDocument>(
     completedAt: {
       type: Date,
     },
-    completionAiMessage: {
-      type: String,
-      trim: true,
-      maxlength: 1000,
+    completionAiMessage: createCompressedTextField({ maxLength: 1000 }),
+    expiresAt: {
+      type: Date,
+      index: { expireAfterSeconds: 0 },
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    versionKey: false,
+    toObject: { getters: true },
+  }
 );
 
 serviceRequestSchema.index({ department: 1, status: 1, createdAt: -1 });
@@ -125,6 +127,7 @@ serviceRequestSchema.plugin(createMongooseRlsPlugin('ServiceRequest'));
 
 // Hide internal staff assignment ObjectIds when serializing tickets for a Guest caller
 serviceRequestSchema.set('toJSON', {
+  getters: true,
   transform: (_doc, ret) => {
     const obj = ret as unknown as Record<string, unknown>;
     const actor = getCurrentRlsActor();

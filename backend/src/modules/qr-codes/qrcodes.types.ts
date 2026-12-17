@@ -1,19 +1,21 @@
 import { Types } from 'mongoose';
 
-export type QRCodeStatus = 'active' | 'revoked' | 'expired';
+export type QRCodeStatus = 'active' | 'inactive' | 'revoked' | 'expired';
 
 export interface IQRCodeRecord {
   _id?: Types.ObjectId;
   qrToken: string;
-  stayId: Types.ObjectId;
-  guestMemberId: Types.ObjectId;
   roomNumber: string;
-  guestFirstName: string;
-  guestLastName: string;
+  roomId?: Types.ObjectId;
+  stayId?: Types.ObjectId;
+  guestMemberId?: Types.ObjectId;
+  guestFirstName?: string;
+  guestLastName?: string;
   guestChatUrl: string;
   qrDataUrl?: string;
   status: QRCodeStatus;
-  expiresAt: Date;
+  expiresAt?: Date;
+  activatedAt?: Date;
   revokedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;

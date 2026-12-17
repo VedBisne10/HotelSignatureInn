@@ -8,11 +8,13 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  Smartphone,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { MobileAlertsModal } from '../notifications/MobileAlertsModal';
 
 interface StaffShellLayoutProps {
   title: string;
@@ -39,6 +41,7 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [alertsModalOpen, setAlertsModalOpen] = useState(false);
 
   const handleLogout = () => {
     clearStaffAuth();
@@ -82,7 +85,7 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
             Navigation
           </div>
 
-          <nav className="space-y-2">
+          <nav className="flex flex-col items-start space-y-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = location.pathname.startsWith(item.to);
@@ -91,11 +94,7 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-200 ${
-                    active
-                      ? 'bg-[#111111] text-white border-2 border-[#111111] shadow-[0_6px_16px_-4px_rgba(17,17,17,0.45),0_3px_0_#C89B3C] -translate-y-0.5'
-                      : 'bg-[#F9F6F0] text-[#111111] border-[1.5px] border-[#DFC484] hover:bg-[#FBF5E6] hover:border-[#C89B3C] hover:translate-x-1'
-                  }`}
+                  className={active ? 'btn-text-nav-active w-full' : 'btn-text-nav w-full'}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
@@ -139,15 +138,13 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
         )}
 
         {onToggleSound && (
-          <div className="space-y-1.5">
+          <div className="flex flex-col items-start space-y-1">
             <button
               type="button"
               onClick={onToggleSound}
-              className={
-                soundEnabled
-                  ? 'btn-gold w-full !py-2.5 !text-xs'
-                  : 'btn-outline w-full !py-2.5 !text-xs'
-              }
+              className={`btn-outline !px-0 !text-xs ${
+                soundEnabled ? '!text-[#9A7018]' : ''
+              }`}
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               {soundEnabled ? 'Notification Sound: On' : 'Notification Sound: Muted'}
@@ -157,19 +154,31 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
               <button
                 type="button"
                 onClick={onTestSound}
-                className="btn-outline w-full !py-2 !text-xs"
+                className="btn-outline !px-0 !text-xs"
               >
                 <BellRing className="h-3.5 w-3.5 text-[#9A7018]" />
                 Test Bell Sound
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setAlertsModalOpen(true);
+                setMobileMenuOpen(false);
+              }}
+              className="btn-outline !px-0 !text-xs !text-[#9A7018]"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              Mobile Phone Alerts (Push / Telegram)
+            </button>
           </div>
         )}
 
         <button
           type="button"
           onClick={handleLogout}
-          className="btn-outline w-full !py-2.5 !text-xs"
+          className="btn-outline !px-0 !text-xs"
         >
           <LogOut className="h-4 w-4" />
           Sign Out
@@ -250,6 +259,10 @@ export const StaffShellLayout: React.FC<StaffShellLayoutProps> = ({
           {children}
         </div>
       </main>
+
+      {alertsModalOpen && (
+        <MobileAlertsModal onClose={() => setAlertsModalOpen(false)} />
+      )}
     </div>
   );
 };

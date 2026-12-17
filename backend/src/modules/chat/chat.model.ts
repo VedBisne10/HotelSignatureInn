@@ -1,8 +1,11 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import { createMongooseRlsPlugin } from '../../middleware/rlsContext';
+import { createCompressedTextField } from '../../utils/dbCompression';
 import { IChatMessage } from './chat.types';
 
-export interface IChatMessageDocument extends Omit<IChatMessage, '_id'>, Document {}
+export interface IChatMessageDocument extends Omit<IChatMessage, '_id'>, Document {
+  expiresAt?: Date;
+}
 
 const chatMessageSchema = new Schema<IChatMessageDocument>(
   {
@@ -25,12 +28,7 @@ const chatMessageSchema = new Schema<IChatMessageDocument>(
       enum: ['guest', 'ai', 'system'],
       required: true,
     },
-    text: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 2500,
-    },
+    text: createCompressedTextField({ maxLength: 2500, required: true }),
     detectedLanguage: {
       type: String,
       default: 'en',
@@ -50,8 +48,17 @@ const chatMessageSchema = new Schema<IChatMessageDocument>(
       type: Schema.Types.ObjectId,
       ref: 'ServiceRequest',
     },
+    expiresAt: {
+      type: Date,
+      index: { expireAfterSeconds: 0 },
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    versionKey: false,
+    toJSON: { getters: true },
+    toObject: { getters: true },
+  }
 );
 
 chatMessageSchema.index({ stayId: 1, createdAt: 1 });

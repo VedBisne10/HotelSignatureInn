@@ -1,9 +1,8 @@
 import { Types } from 'mongoose';
 
-export interface IHotel {
-  _id?: Types.ObjectId;
+export interface SingleHotelProfileView {
+  _id: string;
   name: string;
-  code: string;
   address?: string;
   phone?: string;
   email?: string;
@@ -15,15 +14,16 @@ export interface IHotel {
   defaultCurrency: string;
   totalFloors?: number;
   totalRooms?: number;
-  isActive: boolean;
-  createdAt?: Date;
-  updatedAt?: Date;
 }
 
 export interface IMenuImage {
   _id?: Types.ObjectId;
   title: string;
-  imageDataUrl: string;
+  imageData?: Buffer;
+  mimeType?: 'image/webp' | 'image/jpeg' | 'image/png';
+  originalBytes?: number;
+  compressedBytes?: number;
+  imageDataUrl?: string;
   sortOrder: number;
   isActive: boolean;
   uploadedBy?: Types.ObjectId;

@@ -1,5 +1,6 @@
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 import { createMongooseRlsPlugin } from '../../middleware/rlsContext';
+import { createCompressedTextField } from '../../utils/dbCompression';
 import { IGuestMember, IGuestSession } from './guestsessions.types';
 
 export interface IGuestMemberSubdoc extends Omit<IGuestMember, '_id'>, Types.Subdocument {
@@ -107,13 +108,14 @@ const guestSessionSchema = new Schema<IGuestSessionDocument>(
         message: 'At least one guest member is required for a stay.',
       },
     },
-    specialNotes: {
-      type: String,
-      trim: true,
-      maxlength: 500,
-    },
+    specialNotes: createCompressedTextField({ maxLength: 500 }),
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    versionKey: false,
+    toJSON: { getters: true },
+    toObject: { getters: true },
+  }
 );
 
 guestSessionSchema.index({ roomNumber: 1, status: 1 });

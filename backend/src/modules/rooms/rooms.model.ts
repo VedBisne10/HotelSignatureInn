@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import { createCompressedTextField } from '../../utils/dbCompression';
 import { IRoom } from './rooms.types';
 
 export interface IRoomDocument extends Omit<IRoom, '_id'>, Document {}
@@ -35,17 +36,18 @@ const roomSchema = new Schema<IRoomDocument>(
       default: 'available',
       index: true,
     },
-    notes: {
-      type: String,
-      trim: true,
-      maxlength: 300,
-    },
+    notes: createCompressedTextField({ maxLength: 300 }),
     isActive: {
       type: Boolean,
       default: true,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    versionKey: false,
+    toJSON: { getters: true },
+    toObject: { getters: true },
+  }
 );
 
 export const RoomModel: Model<IRoomDocument> =

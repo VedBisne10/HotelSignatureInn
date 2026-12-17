@@ -117,14 +117,9 @@ describe('Phase 2 Auth, QR Verification, Checkout Revocation & RBAC', () => {
 
     const qrDoc = new QRCodeModel({
       qrToken,
-      stayId,
-      guestMemberId: johnId,
       roomNumber: '101',
-      guestFirstName: 'John',
-      guestLastName: 'Winston',
       guestChatUrl: `http://localhost:5173/chat/${qrToken}`,
-      status: 'active',
-      expiresAt: new Date(Date.now() + 86400000),
+      status: 'inactive',
     });
 
     const stayDoc = new GuestSessionModel({
@@ -147,7 +142,7 @@ describe('Phase 2 Auth, QR Verification, Checkout Revocation & RBAC', () => {
           firstName: 'Mary',
           lastName: 'Parker',
           isPrimary: false,
-          qrToken: 'valid-stay-qr-token-mary-101',
+          qrToken,
           preferredLanguage: 'es',
           isActive: true,
         },
@@ -157,6 +152,16 @@ describe('Phase 2 Auth, QR Verification, Checkout Revocation & RBAC', () => {
 
     vi.spyOn(QRCodeModel, 'findOne').mockResolvedValue(qrDoc);
     vi.spyOn(GuestSessionModel, 'findById').mockResolvedValue(stayDoc);
+
+    // 0. Before check-in (when the room's permanent QR is `inactive`), portal scan & verify are blocked
+    const inactiveInspectRes = await request(app).get(`/api/auth/guest/qr/${qrToken}`);
+    expect(inactiveInspectRes.status).toBe(410);
+    expect(inactiveInspectRes.body.code).toBe('QR_EXPIRED_OR_REVOKED');
+
+    // Simulate Reception checking the guests in -> activates the room's permanent QR
+    qrDoc.status = 'active';
+    qrDoc.stayId = stayId;
+    qrDoc.expiresAt = new Date(Date.now() + 86400000);
 
     // 1. Wrong room number fails
     const wrongRoomRes = await request(app).post('/api/auth/guest/verify').send({

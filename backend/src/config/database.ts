@@ -31,6 +31,25 @@ export const connectDatabase = async (): Promise<void> => {
     await mongoose.connect(env.MONGODB_URI, {
       serverSelectionTimeoutMS: 10000,
     });
+    // Drop legacy TTL index on `qrcodes.expiresAt` if present so permanent per-room QR records never auto-expire
+    try {
+      const db = mongoose.connection.db;
+      if (db) {
+        const collections = await db.listCollections({ name: 'qrcodes' }).toArray();
+        if (collections.length > 0) {
+          const indexes = await db.collection('qrcodes').indexes();
+          const legacyTtl = indexes.find(
+            (idx) => idx.name === 'expiresAt_1' && typeof idx.expireAfterSeconds === 'number'
+          );
+          if (legacyTtl && legacyTtl.name) {
+            await db.collection('qrcodes').dropIndex(legacyTtl.name);
+            logger.info('Dropped legacy TTL index expiresAt_1 from qrcodes collection');
+          }
+        }
+      }
+    } catch {
+      // Non-fatal index cleanup check
+    }
     logger.info('Connected to MongoDB Atlas successfully');
   } catch (error) {
     logger.error('Failed to connect to MongoDB Atlas', {

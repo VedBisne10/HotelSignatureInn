@@ -5,7 +5,6 @@ import { DEPARTMENTS, ROLES } from '../constants';
 import { DepartmentModel } from '../modules/departments/departments.model';
 import { EmployeeModel, hashStaffPassword } from '../modules/employees/employees.model';
 import { GuestSessionModel } from '../modules/guest-sessions/guestsessions.model';
-import { HotelModel } from '../modules/hotels/hotels.model';
 import { KnowledgeItemModel } from '../modules/knowledge-base/knowledgebase.model';
 import { QRCodeModel } from '../modules/qr-codes/qrcodes.model';
 import { RoomModel } from '../modules/rooms/rooms.model';
@@ -23,21 +22,43 @@ export const runSeed = async (): Promise<void> => {
 
   await connectDatabase();
 
-  // 1. Hotel Property
-  await HotelModel.findOneAndUpdate(
-    { code: 'SIGNATURE_INN' },
+  // 1. Single-Hotel Profile (stored inside `knowledgeitems` with category `hotel_profile`)
+  // Migrate any legacy multi-hotel collection doc if it existed, then remove unused extra collections
+  const db = mongoose.connection.db;
+  let legacyHotel: Record<string, unknown> | null = null;
+  if (db) {
+    const existingColls = await db.listCollections().toArray();
+    const names = new Set(existingColls.map((c) => c.name));
+    if (names.has('hotels')) {
+      legacyHotel = (await db.collection('hotels').findOne({})) as Record<string, unknown> | null;
+      await db.dropCollection('hotels').catch(() => undefined);
+    }
+    for (const extraColl of ['guestprofiles', 'pushsubscriptions']) {
+      if (names.has(extraColl)) {
+        await db.dropCollection(extraColl).catch(() => undefined);
+      }
+    }
+  }
+
+  await KnowledgeItemModel.findOneAndUpdate(
+    { category: 'hotel_profile' },
     {
-      name: env.HOTEL_NAME,
-      code: 'SIGNATURE_INN',
-      address: '100 Grand Boulevard, Downtown',
-      phone: '+1 (555) 019-2834',
-      email: 'concierge@signatureinn.com',
-      wifiSsid: 'SignatureInn_Guest_5G',
-      wifiPassword: 'WelcomeToSignature2026',
-      checkInTime: '14:00',
-      checkOutTime: '11:00',
-      defaultCurrency: 'USD',
-      isActive: true,
+      $setOnInsert: {
+        category: 'hotel_profile',
+        title: 'Hotel Profile',
+        content: String(legacyHotel?.name || env.HOTEL_NAME),
+        hotelName: String(legacyHotel?.name || env.HOTEL_NAME),
+        address: String(legacyHotel?.address || '100 Grand Boulevard, Downtown'),
+        phone: String(legacyHotel?.phone || '+1 (555) 019-2834'),
+        email: String(legacyHotel?.email || 'concierge@signatureinn.com'),
+        wifiSsid: String(legacyHotel?.wifiSsid || 'SignatureInn_Guest_5G'),
+        wifiPassword: String(legacyHotel?.wifiPassword || 'WelcomeToSignature2026'),
+        checkInTime: String(legacyHotel?.checkInTime || '14:00'),
+        checkOutTime: String(legacyHotel?.checkOutTime || '11:00'),
+        defaultCurrency: String(legacyHotel?.defaultCurrency || 'USD'),
+        isAvailable: true,
+        isActive: true,
+      },
     },
     { upsert: true, new: true }
   );
@@ -275,7 +296,6 @@ export const runSeed = async (): Promise<void> => {
         guestFirstName: member.firstName,
         guestLastName: member.lastName,
         guestChatUrl: qr.guestChatUrl,
-        qrDataUrl: qr.qrDataUrl,
         status: 'active',
         expiresAt: checkOutDate,
       });

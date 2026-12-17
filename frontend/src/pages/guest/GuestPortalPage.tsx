@@ -137,7 +137,7 @@ export const GuestPortalPage: React.FC = () => {
         setQrExpiredMessage(
           extractErrorMessage(
             err,
-            'This QR pass is no longer active or your stay has been checked out.'
+            'This room’s QR portal is currently inactive until check-in at Reception, or your stay has been checked out.'
           )
         );
       })
@@ -441,7 +441,7 @@ export const GuestPortalPage: React.FC = () => {
             Guest Menu
           </div>
 
-          <nav className="space-y-2">
+          <nav className="flex flex-col items-start space-y-2">
             {GUEST_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -453,11 +453,7 @@ export const GuestPortalPage: React.FC = () => {
                     setActiveTab(item.id);
                     setMobileSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-200 text-left ${
-                    active
-                      ? 'bg-[#111111] text-white border-2 border-[#111111] shadow-[0_6px_16px_-4px_rgba(17,17,17,0.45),0_3px_0_#C89B3C] -translate-y-0.5'
-                      : 'bg-[#F9F6F0] text-[#111111] border-[1.5px] border-[#DFC484] hover:bg-[#FBF5E6] hover:border-[#C89B3C] hover:translate-x-1'
-                  }`}
+                  className={active ? 'btn-text-nav-active w-full' : 'btn-text-nav w-full'}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
@@ -497,7 +493,7 @@ export const GuestPortalPage: React.FC = () => {
             setShowWelcome3D(false);
             clearGuestAuth();
           }}
-          className="btn-outline w-full !py-2.5 !text-xs"
+          className="btn-outline !px-0 !text-xs"
         >
           <LogOut className="h-4 w-4" />
           Sign Out
@@ -584,7 +580,7 @@ export const GuestPortalPage: React.FC = () => {
         </header>
 
         {/* Mobile Quick Nav Strip so phone QR users see all 4 sections immediately */}
-        <div className="md:hidden border-b border-[#E2DACB] bg-white px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="md:hidden border-b border-[#E2DACB] bg-white/88 backdrop-blur-md px-3 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar shrink-0">
           {GUEST_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -593,11 +589,11 @@ export const GuestPortalPage: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={
                   active
-                    ? 'bg-[#111111] text-white'
-                    : 'bg-[#F9F6F0] text-[#111111] border border-[#DFC484]'
-                }`}
+                    ? 'btn-text-tab-active !text-xs shrink-0'
+                    : 'btn-text-tab !text-xs shrink-0'
+                }
               >
                 <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#C89B3C]' : 'text-[#9A7018]'}`} />
                 {item.label}
@@ -688,10 +684,10 @@ export const GuestPortalPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setActiveTab('menu')}
-                        className="btn-gold !py-2 !px-4 !text-xs"
+                        className="btn-outline !text-xs !text-[#9A7018]"
                       >
                         <UtensilsCrossed className="h-3.5 w-3.5" />
-                        Browse Dining Menu
+                        Browse Dining Menu →
                       </button>
                     </div>
                   </Tilt3DCard>
@@ -736,12 +732,12 @@ export const GuestPortalPage: React.FC = () => {
                   <span className="text-xs font-bold text-[#111111]">
                     Confirm placing this menu order?
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-4">
                     <button
                       type="button"
                       disabled={sending}
                       onClick={() => void sendMessageText('Yes, please confirm and place my order.')}
-                      className="btn-gold !py-1.5 !px-3.5 !text-xs"
+                      className="btn-outline !text-xs !text-[#9A7018]"
                     >
                       <Check className="h-3.5 w-3.5" />
                       Yes, Place Order
@@ -750,7 +746,7 @@ export const GuestPortalPage: React.FC = () => {
                       type="button"
                       disabled={sending}
                       onClick={() => void sendMessageText('No, please cancel the order.')}
-                      className="btn-outline !py-1.5 !px-3 !text-xs"
+                      className="btn-danger !text-xs"
                     >
                       Cancel
                     </button>

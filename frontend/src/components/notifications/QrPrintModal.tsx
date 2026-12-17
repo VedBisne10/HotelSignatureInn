@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Printer,
   UserPlus,
+  Users,
   Wifi,
   X,
 } from 'lucide-react';
@@ -29,6 +30,8 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const primaryRoomQr = qrCodes[0];
 
   const handleCopy = async (qr: QRCodeRecord) => {
     await navigator.clipboard.writeText(qr.guestChatUrl);
@@ -58,30 +61,30 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[#F9F6F0] border-2 border-[#C89B3C] rounded-3xl max-w-4xl w-full p-6 md:p-8 shadow-2xl my-8 print:bg-white print:border-none print:shadow-none">
+      <div className="bg-[#F9F6F0] border-2 border-[#C89B3C] rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl my-8 print:bg-white print:border-none print:shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DACB] pb-4 mb-5">
           <div>
             <h2 className="font-serif text-2xl font-bold text-[#111111]">
-              Room {stay.roomNumber} — Guest QR Passes
+              Room {stay.roomNumber} — Permanent Room QR
             </h2>
-            <p className="text-xs font-medium text-neutral-600 mt-0.5 flex items-center gap-1.5">
+            <p className="text-xs font-medium text-neutral-600 mt-0.5 flex items-center gap-1.5 print:hidden">
               <Wifi className="h-3.5 w-3.5 text-[#9A7018]" />
-              Connect phone to the same Wi-Fi network as this laptop to scan & open directly.
+              All registered guests in Room {stay.roomNumber} scan this same QR and enter Room {stay.roomNumber} + their Last Name.
             </p>
           </div>
-          <div className="flex items-center gap-2 print:hidden">
+          <div className="flex items-center gap-3 print:hidden">
             <button
               type="button"
               onClick={() => window.print()}
-              className="btn-black !py-2 !px-4 !text-xs"
+              className="btn-outline !text-xs"
             >
               <Printer className="h-4 w-4 text-[#C89B3C]" />
-              Print QR Cards
+              Print Room QR
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="btn-outline !p-2"
+              className="btn-outline !p-1"
             >
               <X className="h-4 w-4" />
             </button>
@@ -94,67 +97,73 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
           </div>
         )}
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          {qrCodes.map((qr) => (
-            <div
-              key={qr._id}
-              className="card-surface p-5 flex flex-col items-center text-center border-2 border-[#DFC484]"
-            >
-              <div className="flex items-center justify-between w-full mb-3 border-b border-[#E2DACB] pb-2.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111111]">
-                  <Building2 className="h-4 w-4 text-[#C89B3C]" />
-                  Hotel Signature Inn • Room {qr.roomNumber}
-                </span>
-                <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[11px] font-bold text-[#F5D061]">
-                  {qr.status}
-                </span>
-              </div>
-
-              {qr.qrDataUrl && (
-                <div className="rounded-2xl border-2 border-[#111111] bg-white p-3 mb-3">
-                  <img
-                    src={qr.qrDataUrl}
-                    alt={`QR Code for ${qr.guestFirstName} ${qr.guestLastName}`}
-                    className="h-44 w-44"
-                  />
-                </div>
-              )}
-
-              <div className="font-serif text-lg font-bold text-[#111111]">
-                {qr.guestFirstName} {qr.guestLastName}
-              </div>
-              <div className="text-xs text-neutral-700 mt-1">
-                Room: <strong>{qr.roomNumber}</strong> • Last Name:{' '}
-                <strong>{qr.guestLastName}</strong>
-              </div>
-              <div className="text-[11px] font-medium text-[#9A7018] mt-1 px-2 print:hidden">
-                Scan to open Hotel Signature Inn Concierge
-              </div>
-
-              {qr.status === 'active' && (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 print:hidden">
-                  <a
-                    href={`/chat/${qr.qrToken}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-gold !py-2 !px-3.5 !text-xs"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Open Chat
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(qr)}
-                    className="btn-outline !py-2 !px-3.5 !text-xs"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    {copiedId === qr._id ? 'Copied!' : 'Copy Link'}
-                  </button>
-                </div>
-              )}
+        {primaryRoomQr && (
+          <div className="card-surface p-6 flex flex-col items-center text-center border-2 border-[#DFC484] max-w-md mx-auto">
+            <div className="flex items-center justify-between w-full mb-3 border-b border-[#E2DACB] pb-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111111]">
+                <Building2 className="h-4 w-4 text-[#C89B3C]" />
+                Hotel Signature Inn • Room {stay.roomNumber}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold print:hidden ${
+                  stay.status === 'active'
+                    ? 'bg-[#111111] text-[#F5D061]'
+                    : 'bg-neutral-200 text-neutral-700'
+                }`}
+              >
+                {stay.status === 'active' ? 'Active' : 'Checked Out'}
+              </span>
             </div>
-          ))}
-        </div>
+
+            {primaryRoomQr.qrDataUrl && (
+              <div className="rounded-2xl border-2 border-[#111111] bg-white p-3 mb-3">
+                <img
+                  src={primaryRoomQr.qrDataUrl}
+                  alt={`Permanent QR Code for Room ${stay.roomNumber}`}
+                  className="h-44 w-44"
+                />
+              </div>
+            )}
+
+            <div className="font-serif text-xl font-bold text-[#111111]">
+              Room {stay.roomNumber} Guest Portal
+            </div>
+            <div className="mt-2 rounded-xl bg-[#FBF5E6] border border-[#DFC484] px-3 py-2 text-xs text-[#111111] w-full">
+              Scan QR &amp; sign in with <strong>Room {stay.roomNumber}</strong> +{' '}
+              <strong>Your Last Name</strong>
+            </div>
+
+            <div className="mt-3 text-xs text-neutral-700 flex items-center justify-center gap-1.5 flex-wrap print:hidden">
+              <Users className="h-3.5 w-3.5 text-[#9A7018]" />
+              <span>Authorized Guests:</span>
+              <strong>
+                {stay.guests.map((g) => `${g.firstName} ${g.lastName}`).join(', ')}
+              </strong>
+            </div>
+
+            {stay.status === 'active' && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3 print:hidden">
+                <a
+                  href={`/chat/${primaryRoomQr.qrToken}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-outline !text-xs !text-[#9A7018]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open Portal
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(primaryRoomQr)}
+                  className="btn-outline !text-xs"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {copiedId === primaryRoomQr._id ? 'Copied!' : 'Copy Link'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {stay.status === 'active' && (
           <form
@@ -163,7 +172,7 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
           >
             <div className="flex-1 min-w-[150px]">
               <label className="block text-xs font-bold text-[#111111] mb-1">
-                Add Guest First Name
+                Add Roommate First Name
               </label>
               <input
                 type="text"
@@ -179,7 +188,7 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
                 type="text"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                placeholder="e.g. Winston"
+                placeholder="e.g. Parker"
                 className="input-field"
               />
             </div>
@@ -189,7 +198,7 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
               className="btn-black !py-2.5 !px-4 !text-xs"
             >
               <UserPlus className="h-4 w-4 text-[#C89B3C]" />
-              Add Guest & QR
+              Add Guest to Room
             </button>
           </form>
         )}

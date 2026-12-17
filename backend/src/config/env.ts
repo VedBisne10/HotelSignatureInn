@@ -38,6 +38,12 @@ const envSchema = z.object({
   AI_DAILY_MESSAGE_LIMIT_PER_ROOM: z.coerce.number().int().positive().default(50),
   ENFORCE_HTTPS: z.enum(['true', 'false']).optional().default('false'),
   SERVE_FRONTEND_DIST: z.enum(['true', 'false']).optional().default('false'),
+
+  // Optional Mobile Notification Channels (PWA Web Push + Telegram Bot)
+  VAPID_PUBLIC_KEY: z.string().optional().default(''),
+  VAPID_PRIVATE_KEY: z.string().optional().default(''),
+  VAPID_SUBJECT: z.string().optional().default('mailto:concierge@signatureinn.com'),
+  TELEGRAM_BOT_TOKEN: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

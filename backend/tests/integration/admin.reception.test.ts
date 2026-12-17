@@ -7,7 +7,7 @@ import { ChatMessageModel } from '../../src/modules/chat/chat.model';
 import { DepartmentModel } from '../../src/modules/departments/departments.model';
 import { EmployeeModel } from '../../src/modules/employees/employees.model';
 import { GuestSessionModel } from '../../src/modules/guest-sessions/guestsessions.model';
-import { HotelModel, HotelTimingModel, MenuImageModel } from '../../src/modules/hotels/hotels.model';
+import { HotelTimingModel, MenuImageModel } from '../../src/modules/hotels/hotels.model';
 import { KnowledgeItemModel } from '../../src/modules/knowledge-base/knowledgebase.model';
 import { getFormattedKnowledgeContextForAI } from '../../src/modules/knowledge-base/knowledgebase.service';
 import { QRCodeModel } from '../../src/modules/qr-codes/qrcodes.model';
@@ -54,7 +54,7 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     vi.restoreAllMocks();
   });
 
-  it('checks in multiple guests with unique printable QR codes and blocks non-reception staff', async () => {
+  it('activates the permanent room QR code on check-in for all room guests and blocks non-reception staff', async () => {
     const checkOutDate = new Date(Date.now() + 2 * 86400000).toISOString();
 
     // Housekeeping staff cannot check guests in
@@ -68,14 +68,20 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
       });
     expect(forbiddenRes.status).toBe(403);
 
+    const permanentRoomQr = new QRCodeModel({
+      qrToken: 'permanent-room-101-qr-token',
+      roomNumber: '101',
+      guestChatUrl: 'http://localhost:5173/chat/permanent-room-101-qr-token',
+      status: 'inactive',
+    });
+    vi.spyOn(permanentRoomQr, 'save').mockResolvedValue(permanentRoomQr);
+
     vi.spyOn(GuestSessionModel, 'findOne').mockResolvedValueOnce(null);
     vi.spyOn(RoomModel, 'findOneAndUpdate').mockResolvedValueOnce(null);
+    vi.spyOn(QRCodeModel, 'findOne').mockResolvedValueOnce(permanentRoomQr);
     vi.spyOn(GuestSessionModel, 'create').mockImplementationOnce((async (doc: unknown) => {
       return new GuestSessionModel(doc as Record<string, unknown>);
     }) as unknown as typeof GuestSessionModel.create);
-    vi.spyOn(QRCodeModel, 'insertMany').mockImplementationOnce((async (docs: unknown[]) => {
-      return docs.map((d) => new QRCodeModel(d as Record<string, unknown>));
-    }) as unknown as typeof QRCodeModel.insertMany);
 
     const checkInRes = await request(app)
       .post('/api/guest-sessions/check-in')
@@ -85,19 +91,21 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
         expectedCheckOutAt: checkOutDate,
         guests: [
           { firstName: 'John', lastName: 'Winston' },
-          { firstName: 'Mary', lastName: 'Winston' },
+          { firstName: 'Mary', lastName: 'Parker' },
         ],
       });
 
     expect(checkInRes.status).toBe(201);
-    expect(checkInRes.body.data.qrCodes).toHaveLength(2);
-    const [qr1, qr2] = checkInRes.body.data.qrCodes;
-    expect(qr1.qrToken).not.toBe(qr2.qrToken);
-    expect(qr1.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
-    expect(qr2.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+    expect(checkInRes.body.data.qrCodes).toHaveLength(1);
+    const [roomQr] = checkInRes.body.data.qrCodes;
+    expect(roomQr.qrToken).toBe('permanent-room-101-qr-token');
+    expect(roomQr.status).toBe('active');
+    expect(roomQr.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+    expect(checkInRes.body.data.stay.guests[0].qrToken).toBe('permanent-room-101-qr-token');
+    expect(checkInRes.body.data.stay.guests[1].qrToken).toBe('permanent-room-101-qr-token');
   });
 
-  it('checks out an active stay and revokes all associated QR codes', async () => {
+  it('checks out an active stay and returns the permanent room QR code to inactive standby', async () => {
     const stayDoc = new GuestSessionModel({
       roomNumber: '101',
       status: 'active',
@@ -107,7 +115,7 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
           firstName: 'John',
           lastName: 'Winston',
           isPrimary: true,
-          qrToken: 'qr-john-101',
+          qrToken: 'permanent-room-101-qr-token',
           preferredLanguage: 'en',
           isActive: true,
         },
@@ -115,7 +123,7 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     });
     vi.spyOn(stayDoc, 'save').mockResolvedValue(stayDoc);
     vi.spyOn(GuestSessionModel, 'findById').mockResolvedValueOnce(stayDoc);
-    vi.spyOn(QRCodeModel, 'updateMany').mockResolvedValueOnce({
+    const qrDeactivateSpy = vi.spyOn(QRCodeModel, 'updateMany').mockResolvedValueOnce({
       acknowledged: true,
       modifiedCount: 1,
       matchedCount: 1,
@@ -132,6 +140,57 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     expect(res.body.data.stay.status).toBe('checked_out');
     expect(res.body.data.revokedQrCount).toBe(1);
     expect(stayDoc.guests[0].isActive).toBe(false);
+    expect(qrDeactivateSpy.mock.calls[0]?.[1]).toMatchObject({
+      $set: expect.objectContaining({ status: 'inactive' }),
+    });
+  });
+
+  it('lists permanent room QR codes for Reception & Admin and restricts QR regeneration to Admin', async () => {
+    const room101 = new RoomModel({
+      roomNumber: '101',
+      floor: 1,
+      roomType: 'deluxe',
+      status: 'available',
+      isActive: true,
+    });
+    const room101Qr = new QRCodeModel({
+      qrToken: 'permanent-room-101-qr-token',
+      roomNumber: '101',
+      guestChatUrl: 'http://localhost:5173/chat/permanent-room-101-qr-token',
+      status: 'inactive',
+    });
+    vi.spyOn(room101Qr, 'save').mockResolvedValue(room101Qr);
+    vi.spyOn(RoomModel, 'find').mockReturnValueOnce({
+      sort: vi.fn().mockResolvedValue([room101]),
+    } as unknown as ReturnType<typeof RoomModel.find>);
+    vi.spyOn(GuestSessionModel, 'find').mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue([]),
+    } as unknown as ReturnType<typeof GuestSessionModel.find>);
+    vi.spyOn(QRCodeModel, 'findOne').mockResolvedValue(room101Qr);
+
+    const listRes = await request(app)
+      .get('/api/qr-codes/rooms')
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.data).toHaveLength(1);
+    expect(listRes.body.data[0].roomNumber).toBe('101');
+    expect(listRes.body.data[0].status).toBe('inactive');
+    expect(listRes.body.data[0].qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+
+    // Reception cannot regenerate a permanent room QR code
+    const forbiddenRegen = await request(app)
+      .post('/api/qr-codes/room/101/regenerate')
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(forbiddenRegen.status).toBe(403);
+
+    // Admin can regenerate a room's permanent QR code if a physical room card is replaced
+    vi.spyOn(GuestSessionModel, 'findOne').mockResolvedValueOnce(null);
+    const adminRegen = await request(app)
+      .post('/api/qr-codes/room/101/regenerate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminRegen.status).toBe(200);
+    expect(adminRegen.body.data.roomNumber).toBe('101');
+    expect(adminRegen.body.data.qrToken).not.toBe('permanent-room-101-qr-token');
   });
 
   it('creates Knowledge Base / Restaurant Menu items and formats AI context', async () => {
@@ -515,9 +574,11 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     const savedRoomDocs = sampleLayoutPayload.rooms.map(
       (r) => new RoomModel({ ...r, status: r.roomNumber === '1001' ? 'occupied' : 'available', isActive: true })
     );
-    const hotelDoc = new HotelModel({
-      name: 'Hotel Signature Inn',
-      code: 'SIGNATURE_INN',
+    const hotelDoc = new KnowledgeItemModel({
+      category: 'hotel_profile',
+      title: 'Hotel Profile',
+      content: 'Hotel Signature Inn',
+      hotelName: 'Hotel Signature Inn',
       totalFloors: 2,
       totalRooms: 3,
       isActive: true,
@@ -531,14 +592,14 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
       deletedCount: 0,
     });
     vi.spyOn(RoomModel, 'findOneAndUpdate').mockResolvedValue(savedRoomDocs[0]);
-    vi.spyOn(HotelModel, 'findOne').mockImplementation(
+    vi.spyOn(KnowledgeItemModel, 'findOne').mockImplementation(
       (() => {
         const queryLike = Promise.resolve(hotelDoc) as unknown as {
           select: ReturnType<typeof vi.fn>;
         };
         queryLike.select = vi.fn().mockResolvedValue(hotelDoc);
         return queryLike;
-      }) as unknown as typeof HotelModel.findOne
+      }) as unknown as typeof KnowledgeItemModel.findOne
     );
     vi.spyOn(RoomModel, 'find').mockReturnValue({
       sort: vi.fn().mockResolvedValue(savedRoomDocs),
@@ -566,5 +627,198 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     expect(receptionLayoutRes.body.data.totalFloors).toBe(2);
     expect(receptionLayoutRes.body.data.rooms[0].status).toBe('occupied');
     expect(receptionLayoutRes.body.data.rooms[1].status).toBe('available');
+  });
+
+  it('allows only Admin to clear all floors and rooms when no rooms are occupied', async () => {
+    // Non-admin staff cannot clear hotel layout
+    const forbiddenClear = await request(app)
+      .delete('/api/rooms/layout')
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(forbiddenClear.status).toBe(403);
+
+    // Blocked if any room currently has an active checked-in guest
+    vi.spyOn(GuestSessionModel, 'find').mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue([{ roomNumber: '1001' }]),
+    } as unknown as ReturnType<typeof GuestSessionModel.find>);
+
+    const blockedClear = await request(app)
+      .delete('/api/rooms/layout')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(blockedClear.status).toBe(400);
+    expect(blockedClear.body.code).toBe('OCCUPIED_ROOM_CANNOT_BE_REMOVED');
+
+    // Stale RoomModel status='occupied' with 0 active GuestSessions reconciles to 'available'
+    vi.spyOn(GuestSessionModel, 'find').mockReturnValue({
+      select: vi.fn().mockResolvedValue([]),
+    } as unknown as ReturnType<typeof GuestSessionModel.find>);
+    const roomFindSpy = vi.spyOn(RoomModel, 'find');
+    roomFindSpy.mockReturnValueOnce({
+      sort: vi.fn().mockResolvedValue([
+        new RoomModel({ roomNumber: '201', floor: 2, status: 'occupied', isActive: true }),
+      ]),
+    } as unknown as ReturnType<typeof RoomModel.find>);
+    const hotelDoc = new KnowledgeItemModel({
+      category: 'hotel_profile',
+      title: 'Hotel Profile',
+      content: 'Hotel Signature Inn',
+      hotelName: 'Hotel Signature Inn',
+      totalFloors: 2,
+      totalRooms: 3,
+      isActive: true,
+    });
+    vi.spyOn(hotelDoc, 'save').mockResolvedValue(hotelDoc);
+    vi.spyOn(KnowledgeItemModel, 'findOne').mockImplementation(
+      (() => {
+        const queryLike = Promise.resolve(hotelDoc) as unknown as {
+          select: ReturnType<typeof vi.fn>;
+        };
+        queryLike.select = vi.fn().mockResolvedValue(hotelDoc);
+        return queryLike;
+      }) as unknown as typeof KnowledgeItemModel.findOne
+    );
+
+    const reconciledLayout = await request(app)
+      .get('/api/rooms/layout')
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(reconciledLayout.status).toBe(200);
+    expect(reconciledLayout.body.data.rooms[0].roomNumber).toBe('201');
+    expect(reconciledLayout.body.data.rooms[0].status).toBe('available');
+
+    // Succeeds when no active stays exist (even if stale room flags existed)
+    const deleteManySpy = vi.spyOn(RoomModel, 'deleteMany').mockResolvedValueOnce({
+      acknowledged: true,
+      deletedCount: 3,
+    });
+
+    const clearRes = await request(app)
+      .delete('/api/rooms/layout')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(clearRes.status).toBe(200);
+    expect(deleteManySpy).toHaveBeenCalledWith({});
+    expect(hotelDoc.totalFloors).toBeUndefined();
+    expect(hotelDoc.totalRooms).toBeUndefined();
+    expect(clearRes.body.data).toEqual({
+      totalFloors: 0,
+      totalRooms: 0,
+      rooms: [],
+    });
+
+    // Subsequent GET /api/rooms/layout returns empty layout (0 floors, 0 rooms)
+    roomFindSpy.mockReturnValueOnce({
+      sort: vi.fn().mockResolvedValue([]),
+    } as unknown as ReturnType<typeof RoomModel.find>);
+    const emptyLayoutRes = await request(app)
+      .get('/api/rooms/layout')
+      .set('Authorization', `Bearer ${receptionToken}`);
+    expect(emptyLayoutRes.status).toBe(200);
+    expect(emptyLayoutRes.body.data).toEqual({
+      totalFloors: 0,
+      totalRooms: 0,
+      rooms: [],
+    });
+  });
+
+  it('supports staff Web Push subscriptions and RBAC-protected Telegram mobile alert configuration', async () => {
+    const hotelDoc = new KnowledgeItemModel({
+      category: 'hotel_profile',
+      title: 'Hotel Profile',
+      content: 'Hotel Signature Inn',
+      hotelName: 'Hotel Signature Inn',
+      isActive: true,
+    });
+    vi.spyOn(hotelDoc, 'save').mockResolvedValue(hotelDoc);
+    vi.spyOn(KnowledgeItemModel, 'findOne').mockImplementation(
+      (() => {
+        const queryLike = Promise.resolve(hotelDoc) as unknown as {
+          select: ReturnType<typeof vi.fn>;
+        };
+        queryLike.select = vi.fn().mockResolvedValue(hotelDoc);
+        return queryLike;
+      }) as unknown as typeof KnowledgeItemModel.findOne
+    );
+
+    // Non-admin staff cannot set hotel-wide Telegram Bot Token or department Telegram groups
+    const forbiddenBotSave = await request(app)
+      .put('/api/notifications/telegram/bot')
+      .set('Authorization', `Bearer ${housekeepingToken}`)
+      .send({ botToken: '99999999:FAKE_TOKEN_FOR_TEST' });
+    expect(forbiddenBotSave.status).toBe(403);
+
+    const forbiddenDeptTg = await request(app)
+      .put('/api/notifications/telegram/department')
+      .set('Authorization', `Bearer ${housekeepingToken}`)
+      .send({ departmentCode: 'housekeeping', telegramChatId: '-100123456' });
+    expect(forbiddenDeptTg.status).toBe(403);
+
+    // Staff can subscribe a browser/phone PushSubscription (embedded on Employee) & read public VAPID config safely
+    const empDoc = new EmployeeModel({
+      name: 'Housekeeping Staff',
+      email: 'hk@signatureinn.com',
+      passwordHash: 'hash',
+      role: ROLES.DEPARTMENT_STAFF,
+      department: DEPARTMENTS.HOUSEKEEPING,
+      telegramChatId: '',
+      pushSubscriptions: [
+        {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/sample-device-endpoint',
+          keys: { p256dh: 'sample-p256dh-key', auth: 'sample-auth-key' },
+          isActive: true,
+        },
+      ],
+    });
+    vi.spyOn(EmployeeModel, 'updateMany').mockResolvedValueOnce({
+      acknowledged: true,
+      matchedCount: 0,
+      modifiedCount: 0,
+      upsertedCount: 0,
+      upsertedId: null,
+    });
+    vi.spyOn(EmployeeModel, 'findByIdAndUpdate').mockResolvedValueOnce(empDoc);
+    vi.spyOn(EmployeeModel, 'findById').mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue(empDoc),
+    } as unknown as ReturnType<typeof EmployeeModel.findById>);
+
+    const subRes = await request(app)
+      .post('/api/notifications/push/subscribe')
+      .set('Authorization', `Bearer ${housekeepingToken}`)
+      .send({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/sample-device-endpoint',
+        keys: { p256dh: 'sample-p256dh-key', auth: 'sample-auth-key' },
+      });
+    expect(subRes.status).toBe(201);
+
+    const hkConfigRes = await request(app)
+      .get('/api/notifications/config')
+      .set('Authorization', `Bearer ${housekeepingToken}`);
+    expect(hkConfigRes.status, JSON.stringify(hkConfigRes.body)).toBe(200);
+    expect(hkConfigRes.body.data.myPushDeviceCount).toBe(1);
+    expect(typeof hkConfigRes.body.data.vapidPublicKey).toBe('string');
+    expect(hkConfigRes.body.data.vapidPublicKey.length).toBeGreaterThan(20);
+    expect(hkConfigRes.body.data.telegramBotTokenMasked).toBeUndefined();
+
+    // Admin can configure Telegram Bot Token without exposing the raw token back
+    const adminBotRes = await request(app)
+      .put('/api/notifications/telegram/bot')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ botToken: '7412345678:AAFakeTokenSecret1234' });
+    expect(adminBotRes.status).toBe(200);
+    expect(adminBotRes.body.data.telegramBotConfigured).toBe(true);
+    expect(adminBotRes.body.data.telegramBotTokenMasked).toBe('••••••1234');
+    expect(JSON.stringify(adminBotRes.body)).not.toContain('7412345678:AAFakeTokenSecret1234');
+
+    // Admin can link a department Telegram group Chat ID
+    const hkDept = new DepartmentModel({
+      code: 'housekeeping',
+      name: 'Housekeeping',
+      telegramChatId: '-10099887766',
+      isActive: true,
+    });
+    vi.spyOn(DepartmentModel, 'findOneAndUpdate').mockResolvedValueOnce(hkDept);
+    const deptTgRes = await request(app)
+      .put('/api/notifications/telegram/department')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ departmentCode: 'housekeeping', telegramChatId: '-10099887766' });
+    expect(deptTgRes.status).toBe(200);
+    expect(deptTgRes.body.data.telegramChatId).toBe('-10099887766');
   });
 });

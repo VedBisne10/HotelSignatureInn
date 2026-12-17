@@ -192,8 +192,8 @@ export const AdminPortalPage: React.FC = () => {
         </div>
       )}
 
-      {/* Clear 4-Tab Bar */}
-      <div className="flex flex-wrap items-center gap-2.5 mb-6">
+      {/* Boxless Text Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-6 mb-6 border-b border-[#E2DACB] pb-1">
         {(
           [
             { id: 'monitor', label: 'All Requests', icon: ClipboardList },
@@ -208,9 +208,9 @@ export const AdminPortalPage: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={active ? 'btn-black' : 'btn-outline'}
+              className={active ? 'btn-text-tab-active' : 'btn-text-tab'}
             >
-              <Icon className={`h-4 w-4 ${active ? 'text-[#C89B3C]' : 'text-[#111111]'}`} />
+              <Icon className={`h-4 w-4 ${active ? 'text-[#C89B3C]' : 'text-[#9A7018]'}`} />
               {item.label}
             </button>
           );

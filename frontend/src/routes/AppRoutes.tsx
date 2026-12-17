@@ -43,9 +43,9 @@ const ProtectedStaffRoute: React.FC<{
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Check-In & Issue QR',
+    title: 'Check-In & Activate Room QR',
     detail:
-      'Reception enters the Room Number & Guest Names to generate a unique QR pass for every guest.',
+      'Every room has a permanent QR code that activates automatically as soon as Reception checks the guest in.',
   },
   {
     step: '02',
@@ -146,18 +146,18 @@ const SystemLandingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-5">
             {staffUser ? (
-              <Link to={staffHomeRoute} className="btn-black">
+              <Link to={staffHomeRoute} className="btn-outline">
                 Go to My Dashboard →
               </Link>
             ) : (
               <>
-                <Link to="/login" className="btn-black">
+                <Link to="/login" className="btn-outline">
                   <LockKeyhole className="h-4 w-4 text-[#C89B3C]" />
                   Staff Sign In
                 </Link>
-                <Link to="/login?mode=register" className="btn-gold">
+                <Link to="/login?mode=register" className="btn-outline !text-[#9A7018]">
                   <UserPlus className="h-4 w-4" />
                   Create Account
                 </Link>

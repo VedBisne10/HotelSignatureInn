@@ -203,6 +203,14 @@ export const playNewRequestChime = (options?: { force?: boolean }): void => {
   }
   lastAutoChimeTimestamp = nowMs;
 
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([220, 100, 220]);
+    }
+  } catch {
+    // Ignore vibration errors on unsupported browsers
+  }
+
   // Use HTMLAudioElement WAV when tab is hidden so background timer throttling cannot mute it
   if (typeof document !== 'undefined' && document.hidden) {
     playWavFallbackBell();

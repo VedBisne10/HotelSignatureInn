@@ -8,6 +8,20 @@ export interface IEmployeeDocument extends Omit<IEmployee, '_id'>, Document {
   comparePassword(candidatePassword: string): Promise<boolean>;
 }
 
+const pushSubscriptionSubSchema = new Schema(
+  {
+    endpoint: { type: String, required: true, trim: true, maxlength: 1000 },
+    keys: {
+      p256dh: { type: String, required: true, trim: true, maxlength: 300 },
+      auth: { type: String, required: true, trim: true, maxlength: 200 },
+    },
+    userAgent: { type: String, trim: true, maxlength: 300 },
+    isActive: { type: Boolean, default: true },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const employeeSchema = new Schema<IEmployeeDocument>(
   {
     name: {
@@ -51,6 +65,16 @@ const employeeSchema = new Schema<IEmployeeDocument>(
       trim: true,
       maxlength: 30,
     },
+    telegramChatId: {
+      type: String,
+      trim: true,
+      maxlength: 64,
+    },
+    pushSubscriptions: {
+      type: [pushSubscriptionSubSchema],
+      default: [],
+      select: false,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -60,8 +84,10 @@ const employeeSchema = new Schema<IEmployeeDocument>(
       type: Date,
     },
   },
-  { timestamps: true }
+  { timestamps: true, versionKey: false }
 );
+
+employeeSchema.index({ 'pushSubscriptions.endpoint': 1 });
 
 employeeSchema.methods.comparePassword = async function (
   this: IEmployeeDocument,
@@ -77,11 +103,12 @@ export const hashStaffPassword = async (plainPassword: string): Promise<string> 
 
 employeeSchema.plugin(createMongooseRlsPlugin('Employee'));
 
-// Guarantee passwordHash is never serialized even if `+passwordHash` was selected internally
+// Guarantee secrets & push endpoint keys are never serialized in general responses
 employeeSchema.set('toJSON', {
   transform: (_doc, ret) => {
     const obj = ret as unknown as Record<string, unknown>;
     delete obj.passwordHash;
+    delete obj.pushSubscriptions;
     delete obj.__v;
     return obj;
   },

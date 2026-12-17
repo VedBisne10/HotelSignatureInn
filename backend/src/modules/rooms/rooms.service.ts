@@ -3,8 +3,13 @@ import { SOCKET_EVENTS } from '../../sockets/socket.events';
 import { emitToAllConnected } from '../../sockets/socket.server';
 import { AppError } from '../../utils/apiResponse';
 import { GuestSessionModel } from '../guest-sessions/guestsessions.model';
-import { HotelModel } from '../hotels/hotels.model';
-import { getHotelProfile } from '../hotels/hotels.service';
+import { getSingleHotelConfigDoc } from '../hotels/hotels.service';
+import { KnowledgeItemModel } from '../knowledge-base/knowledgebase.model';
+import { QRCodeModel } from '../qr-codes/qrcodes.model';
+import {
+  deleteStaleRoomQrCodesIfConnected,
+  ensureRoomQrCodesIfConnected,
+} from '../qr-codes/qrcodes.service';
 import { RoomModel } from './rooms.model';
 import { CreateRoomInput, SaveRoomLayoutInput, UpdateRoomInput } from './rooms.validation';
 
@@ -14,34 +19,38 @@ const sortRoomsNaturally = <T extends { floor: number; roomNumber: string }>(roo
     return a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true, sensitivity: 'base' });
   });
 
-const getActiveOccupiedRoomNumbers = async (): Promise<Set<string>> => {
+const getActiveOccupiedRoomNumbers = async (): Promise<{
+  occupiedSet: Set<string>;
+  authoritative: boolean;
+}> => {
   const canQueryStays =
     mongoose.connection.readyState === 1 ||
     'mock' in (GuestSessionModel.find as unknown as Record<string, unknown>);
 
   if (!canQueryStays) {
-    return new Set<string>();
+    return { occupiedSet: new Set<string>(), authoritative: false };
   }
 
   const activeStays = await GuestSessionModel.find({ status: 'active' }).select('roomNumber');
-  return new Set(activeStays.map((s) => s.roomNumber.trim().toLowerCase()));
+  return {
+    occupiedSet: new Set(activeStays.map((s) => s.roomNumber.trim().toLowerCase())),
+    authoritative: true,
+  };
 };
 
 export const listRooms = async (status?: string) => {
-  const filter: Record<string, unknown> = { isActive: true };
-  if (status) {
-    filter.status = status;
-  }
-
-  const [rooms, occupiedSet] = await Promise.all([
-    RoomModel.find(filter).sort({ floor: 1, roomNumber: 1 }),
+  const [rooms, { occupiedSet, authoritative }] = await Promise.all([
+    RoomModel.find({ isActive: true }).sort({ floor: 1, roomNumber: 1 }),
     getActiveOccupiedRoomNumbers(),
   ]);
 
   const synchronized = rooms.map((room) => {
     const obj = room.toObject();
-    if (occupiedSet.has(obj.roomNumber.trim().toLowerCase())) {
+    const key = obj.roomNumber.trim().toLowerCase();
+    if (occupiedSet.has(key)) {
       obj.status = 'occupied';
+    } else if (authoritative && obj.status === 'occupied') {
+      obj.status = 'available';
     }
     return obj;
   });
@@ -56,10 +65,10 @@ export const listRooms = async (status?: string) => {
 export const getRoomLayout = async () => {
   const [rooms, hotel] = await Promise.all([
     listRooms(),
-    HotelModel.findOne({ isActive: true }).select('totalFloors totalRooms'),
+    KnowledgeItemModel.findOne({ category: 'hotel_profile' }).select('totalFloors totalRooms'),
   ]);
 
-  const maxFloorFromRooms = rooms.reduce((max, r) => Math.max(max, r.floor), 1);
+  const maxFloorFromRooms = rooms.reduce((max, r) => Math.max(max, r.floor), 0);
   const totalFloors = hotel?.totalFloors && hotel.totalFloors >= 1
     ? Math.max(hotel.totalFloors, maxFloorFromRooms)
     : maxFloorFromRooms;
@@ -71,6 +80,39 @@ export const getRoomLayout = async () => {
     totalFloors,
     totalRooms,
     rooms,
+  };
+};
+
+export const clearRoomLayout = async () => {
+  const { occupiedSet } = await getActiveOccupiedRoomNumbers();
+  if (occupiedSet.size > 0) {
+    const occupiedList = Array.from(occupiedSet).join(', ');
+    throw new AppError(
+      `Cannot clear hotel floors and rooms while Room(s) ${occupiedList} have an active checked-in guest. Please check out all active stays first.`,
+      400,
+      'OCCUPIED_ROOM_CANNOT_BE_REMOVED'
+    );
+  }
+
+  await RoomModel.deleteMany({});
+  await deleteStaleRoomQrCodesIfConnected();
+
+  const hotel = await KnowledgeItemModel.findOne({ category: 'hotel_profile' });
+  if (hotel) {
+    hotel.set('totalFloors', undefined);
+    hotel.set('totalRooms', undefined);
+    await hotel.save();
+  }
+
+  emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
+    section: 'rooms',
+    updatedAt: new Date().toISOString(),
+  });
+
+  return {
+    totalFloors: 0,
+    totalRooms: 0,
+    rooms: [],
   };
 };
 
@@ -95,7 +137,7 @@ export const saveRoomLayout = async (input: SaveRoomLayoutInput) => {
     };
   });
 
-  const occupiedSet = await getActiveOccupiedRoomNumbers();
+  const { occupiedSet } = await getActiveOccupiedRoomNumbers();
   for (const occupiedRoom of occupiedSet) {
     if (!seenNumbers.has(occupiedRoom)) {
       throw new AppError(
@@ -108,16 +150,17 @@ export const saveRoomLayout = async (input: SaveRoomLayoutInput) => {
 
   const incomingNumbers = cleanedRooms.map((r) => r.roomNumber);
 
-  // Remove stale unoccupied rooms that are no longer in the configured hotel layout
+  // Remove stale rooms that are no longer in the configured hotel layout (active stays already verified above)
   await RoomModel.deleteMany({
     roomNumber: { $nin: incomingNumbers },
-    status: { $ne: 'occupied' },
   });
+  await deleteStaleRoomQrCodesIfConnected(incomingNumbers);
 
   // Upsert each configured room while preserving active occupied status
+  const savedDocs: Array<{ _id?: unknown; roomNumber: string }> = [];
   for (const room of cleanedRooms) {
     const isOccupied = occupiedSet.has(room.roomNumber.toLowerCase());
-    await RoomModel.findOneAndUpdate(
+    const doc = await RoomModel.findOneAndUpdate(
       { roomNumber: room.roomNumber },
       {
         $set: {
@@ -133,9 +176,13 @@ export const saveRoomLayout = async (input: SaveRoomLayoutInput) => {
       },
       { upsert: true, new: true, runValidators: true }
     );
+    savedDocs.push({ _id: doc?._id, roomNumber: room.roomNumber });
   }
 
-  const hotel = await getHotelProfile();
+  // Ensure every configured room has its permanent QR code generated in the database
+  await ensureRoomQrCodesIfConnected(savedDocs);
+
+  const hotel = await getSingleHotelConfigDoc();
   hotel.totalFloors = input.totalFloors;
   hotel.totalRooms = cleanedRooms.length;
   await hotel.save();
@@ -155,6 +202,7 @@ export const createRoom = async (input: CreateRoomInput) => {
     throw new AppError(`Room ${trimmedNumber} already exists.`, 409, 'DUPLICATE_ROOM');
   }
   const created = await RoomModel.create({ ...input, roomNumber: trimmedNumber });
+  await ensureRoomQrCodesIfConnected([{ _id: created._id, roomNumber: trimmedNumber }]);
 
   emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
     section: 'rooms',
@@ -187,8 +235,9 @@ export const deleteRoom = async (roomId: string) => {
     throw new AppError('Room not found.', 404, 'ROOM_NOT_FOUND');
   }
 
-  const occupiedSet = await getActiveOccupiedRoomNumbers();
-  if (room.status === 'occupied' || occupiedSet.has(room.roomNumber.trim().toLowerCase())) {
+  const { occupiedSet, authoritative } = await getActiveOccupiedRoomNumbers();
+  const hasLiveStay = occupiedSet.has(room.roomNumber.trim().toLowerCase());
+  if (hasLiveStay || (!authoritative && room.status === 'occupied')) {
     throw new AppError(
       `Room ${room.roomNumber} is currently occupied. Please check out the stay before removing this room.`,
       400,
@@ -197,6 +246,12 @@ export const deleteRoom = async (roomId: string) => {
   }
 
   await RoomModel.findByIdAndDelete(roomId);
+  if (
+    mongoose.connection.readyState === 1 ||
+    'mock' in (QRCodeModel.deleteMany as unknown as Record<string, unknown>)
+  ) {
+    await QRCodeModel.deleteMany({ roomNumber: room.roomNumber });
+  }
 
   emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
     section: 'rooms',
