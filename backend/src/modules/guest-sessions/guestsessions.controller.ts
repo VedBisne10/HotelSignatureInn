@@ -4,8 +4,10 @@ import {
   addGuestMemberToStay,
   checkInStay,
   checkOutStay,
+  extendStay,
   getStayById,
   listStays,
+  transferStayRoom,
 } from './guestsessions.service';
 
 export const checkInStayController = asyncHandler(async (req: Request, res: Response) => {
@@ -43,4 +45,14 @@ export const addGuestMemberController = asyncHandler(async (req: Request, res: R
 export const checkOutStayController = asyncHandler(async (req: Request, res: Response) => {
   const result = await checkOutStay(String(req.params.stayId), req.staff?.sub);
   return sendSuccess(res, result, 'Stay checked out and all QR codes revoked');
+});
+
+export const extendStayController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await extendStay(String(req.params.stayId), req.body);
+  return sendSuccess(res, result, 'Stay extended successfully');
+});
+
+export const transferStayRoomController = asyncHandler(async (req: Request, res: Response) => {
+  const result = await transferStayRoom(String(req.params.stayId), req.body);
+  return sendSuccess(res, result, 'Room transferred and QR codes updated successfully');
 });

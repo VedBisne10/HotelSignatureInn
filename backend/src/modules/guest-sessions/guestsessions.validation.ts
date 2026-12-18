@@ -33,5 +33,15 @@ export const listStaysQuerySchema = z.object({
   roomNumber: z.string().trim().max(20).optional(),
 });
 
+export const extendStayBodySchema = z.object({
+  additionalNights: z.coerce.number().int().min(1).max(60),
+});
+
+export const transferRoomBodySchema = z.object({
+  targetRoomNumber: z.string().trim().min(1, 'Target room number is required').max(20),
+});
+
 export type CheckInInput = z.infer<typeof checkInBodySchema>;
 export type GuestMemberInput = z.infer<typeof guestMemberInputSchema>;
+export type ExtendStayInput = z.infer<typeof extendStayBodySchema>;
+export type TransferRoomInput = z.infer<typeof transferRoomBodySchema>;

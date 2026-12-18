@@ -16,6 +16,7 @@ import {
 import { StaffJwtPayload } from '../../types/auth.types';
 import { AppError } from '../../utils/apiResponse';
 import { getActiveDepartmentsForRouting } from '../departments/departments.service';
+import { ChatMessageModel } from '../chat/chat.model';
 import { dispatchStaffMobileNotifications } from '../notifications/notifications.service';
 import { IServiceRequestDocument, ServiceRequestModel } from './requests.model';
 import {
@@ -155,8 +156,40 @@ export const updateServiceRequestStatus = async (
 
   reqDoc.status = input.status;
 
-  if (input.status === REQUEST_STATUS.IN_PROGRESS && mongoose.isValidObjectId(staff.sub)) {
-    reqDoc.assignedTo = new mongoose.Types.ObjectId(staff.sub);
+  if (typeof input.etaMinutes === 'number') {
+    reqDoc.etaMinutes = input.etaMinutes;
+  }
+  if (typeof input.staffNote === 'string') {
+    const trimmedNote = input.staffNote.trim();
+    reqDoc.staffNote = trimmedNote || undefined;
+  }
+
+  if (input.status === REQUEST_STATUS.IN_PROGRESS) {
+    if (!reqDoc.startedAt) {
+      reqDoc.startedAt = new Date();
+    }
+    if (mongoose.isValidObjectId(staff.sub)) {
+      reqDoc.assignedTo = new mongoose.Types.ObjectId(staff.sub);
+    }
+
+    const etaPart = reqDoc.etaMinutes ? ` (ETA: ~${reqDoc.etaMinutes} mins)` : '';
+    const notePart = reqDoc.staffNote ? ` — ${reqDoc.staffNote}` : '';
+    const canLogUpdate =
+      (reqDoc.etaMinutes || reqDoc.staffNote) &&
+      (mongoose.connection.readyState === 1 ||
+        'mock' in (ChatMessageModel.create as unknown as Record<string, unknown>));
+    if (canLogUpdate) {
+      const deptLabel = reqDoc.department.replace(/_/g, ' ').toUpperCase();
+      const statusMsg = await ChatMessageModel.create({
+        stayId: reqDoc.stayId,
+        sender: 'system',
+        text: `${deptLabel} has started your request${etaPart}${notePart}.`,
+        detectedLanguage: reqDoc.detectedLanguage || 'en',
+        intent: 'service_request',
+        linkedRequestId: reqDoc._id,
+      });
+      emitToStay(String(reqDoc.stayId), SOCKET_EVENTS.CHAT_NEW_MESSAGE, statusMsg);
+    }
   }
 
   if (input.status === REQUEST_STATUS.COMPLETED) {

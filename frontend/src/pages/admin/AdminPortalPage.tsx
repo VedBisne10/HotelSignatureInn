@@ -9,7 +9,10 @@ import { Tilt3DCard } from '../../components/common/Tilt3DCard';
 import { CheckInAndStaysPanel } from '../../components/forms/CheckInAndStaysPanel';
 import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
-import { RequestTicketCard } from '../../components/requests/RequestTicketCard';
+import {
+  RequestStatusUpdateOptions,
+  RequestTicketCard,
+} from '../../components/requests/RequestTicketCard';
 import { useAuth } from '../../context/AuthContext';
 import { useDepartments } from '../../hooks/useDepartments';
 import { SOCKET_EVENTS, useRealtimeSocket } from '../../hooks/useRealtimeSocket';
@@ -123,9 +126,13 @@ export const AdminPortalPage: React.FC = () => {
     };
   }, [socket, soundEnabled, deptFilter, loadMonitorData]);
 
-  const handleUpdateStatus = async (requestId: string, status: RequestStatus) => {
+  const handleUpdateStatus = async (
+    requestId: string,
+    status: RequestStatus,
+    options?: RequestStatusUpdateOptions
+  ) => {
     try {
-      await staffApi.patch(`/requests/${requestId}/status`, { status });
+      await staffApi.patch(`/requests/${requestId}/status`, { status, ...options });
       await loadMonitorData();
     } catch (err) {
       setError(extractErrorMessage(err, 'Status update failed'));

@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardCheck,
   Clock,
+  Globe,
   Info,
   LogOut,
   Menu,
@@ -13,6 +14,7 @@ import {
   ShieldAlert,
   Sparkles,
   UtensilsCrossed,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { ChatMessageBubble } from '../../components/chat/ChatMessageBubble';
@@ -31,6 +33,13 @@ import { Tilt3DCard } from '../../components/common/Tilt3DCard';
 import { useAuth } from '../../context/AuthContext';
 import { SOCKET_EVENTS, useRealtimeSocket } from '../../hooks/useRealtimeSocket';
 import { extractErrorMessage, guestApi, publicApi } from '../../services/api';
+import {
+  formatRelativeTime,
+  getGuestUiStrings,
+  GuestUiLang,
+  loadSavedGuestUiLang,
+  saveGuestUiLang,
+} from '../../utils/guestTranslations';
 import { playCompletionChime } from '../../utils/soundAlert';
 import {
   ApiSuccessResponse,
@@ -45,12 +54,101 @@ import {
 
 type GuestNavTab = 'chat' | 'menu' | 'timings' | 'about';
 
-const GUEST_NAV_ITEMS: { id: GuestNavTab; label: string; icon: React.ElementType }[] = [
-  { id: 'chat', label: 'Request (Chat)', icon: MessageSquare },
-  { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
-  { id: 'timings', label: 'Timings', icon: Clock },
-  { id: 'about', label: 'About the Hotel', icon: Info },
-];
+const GuestLanguageSwitcher: React.FC<{
+  lang: GuestUiLang;
+  onChange: (lang: GuestUiLang) => void;
+}> = ({ lang, onChange }) => (
+  <div
+    role="group"
+    aria-label="Language switcher"
+    className="inline-flex items-center rounded-xl border border-[#DFC484] bg-[#FBF5E6] p-0.5 text-[11px] font-bold shrink-0"
+  >
+    <Globe className="h-3 w-3 text-[#9A7018] mx-1.5" />
+    <button
+      type="button"
+      onClick={() => onChange('en')}
+      className={`rounded-lg px-2 py-1 transition ${
+        lang === 'en'
+          ? 'bg-[#111111] text-[#F5D061] shadow-sm'
+          : 'text-[#111111] hover:bg-white/60'
+      }`}
+    >
+      EN
+    </button>
+    <button
+      type="button"
+      onClick={() => onChange('hi')}
+      className={`rounded-lg px-2 py-1 transition ${
+        lang === 'hi'
+          ? 'bg-[#111111] text-[#F5D061] shadow-sm'
+          : 'text-[#111111] hover:bg-white/60'
+      }`}
+    >
+      हिन्दी
+    </button>
+  </div>
+);
+
+const RequestProgressStepper: React.FC<{
+  status: ServiceRequest['status'];
+  uiLang: GuestUiLang;
+}> = ({ status, uiLang }) => {
+  const t = getGuestUiStrings(uiLang);
+  const currentStep =
+    status === 'completed' ? 3 : status === 'in_progress' ? 2 : status === 'cancelled' ? 0 : 1;
+
+  const steps = [
+    { key: 1, label: t.stepSent },
+    { key: 2, label: t.stepInProgress },
+    { key: 3, label: t.stepCompleted },
+  ];
+
+  return (
+    <div className="mt-2 pt-2 border-t border-[#E2DACB]">
+      <div className="flex items-center gap-1.5">
+        {steps.map((step, idx) => {
+          const reached = currentStep >= step.key;
+          const isCurrent = currentStep === step.key;
+          return (
+            <React.Fragment key={step.key}>
+              <div className="flex items-center gap-1 shrink-0">
+                <span
+                  className={`h-4 w-4 rounded-full flex items-center justify-center text-[9px] font-bold transition ${
+                    reached
+                      ? step.key === 3
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#111111] text-[#F5D061]'
+                      : 'bg-neutral-200 text-neutral-500'
+                  } ${isCurrent && step.key < 3 ? 'ring-2 ring-[#C89B3C]/60' : ''}`}
+                >
+                  {reached && (step.key < currentStep || step.key === 3) ? (
+                    <Check className="h-2.5 w-2.5" />
+                  ) : (
+                    step.key
+                  )}
+                </span>
+                <span
+                  className={`text-[10px] font-semibold ${
+                    reached ? 'text-[#111111]' : 'text-neutral-400'
+                  }`}
+                >
+                  {step.label}
+                </span>
+              </div>
+              {idx < steps.length - 1 && (
+                <div
+                  className={`h-0.5 flex-1 rounded-full transition ${
+                    currentStep > step.key ? 'bg-[#C89B3C]' : 'bg-neutral-200'
+                  }`}
+                />
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 export const GuestPortalPage: React.FC = () => {
   const { qrToken = '' } = useParams<{ qrToken: string }>();
@@ -60,11 +158,20 @@ export const GuestPortalPage: React.FC = () => {
     guestToken && guestSession && guestSession.qrToken === qrToken
   );
 
+  const [uiLang, setUiLang] = useState<GuestUiLang>(loadSavedGuestUiLang);
+  const t = getGuestUiStrings(uiLang);
+
+  const handleLangChange = (nextLang: GuestUiLang) => {
+    setUiLang(nextLang);
+    saveGuestUiLang(nextLang);
+  };
+
   const [qrCheckLoading, setQrCheckLoading] = useState(true);
   const [qrExpiredMessage, setQrExpiredMessage] = useState<string | null>(null);
   const [hotelName, setHotelName] = useState('Hotel Signature Inn');
+  const [qrRoomNumber, setQrRoomNumber] = useState<string>('');
 
-  // Verification form
+  // Verification form (room number auto-bound from permanent Room QR; fallback input only if missing)
   const [roomNumber, setRoomNumber] = useState('');
   const [lastName, setLastName] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -94,9 +201,16 @@ export const GuestPortalPage: React.FC = () => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { socket, isConnected } = useRealtimeSocket(
+  const { socket, isConnected, isReconnecting } = useRealtimeSocket(
     isAuthenticatedForThisQr ? guestToken : null
   );
+
+  const GUEST_NAV_ITEMS: { id: GuestNavTab; label: string; icon: React.ElementType }[] = [
+    { id: 'chat', label: t.navChat, icon: MessageSquare },
+    { id: 'menu', label: t.navMenu, icon: UtensilsCrossed },
+    { id: 'timings', label: t.navTimings, icon: Clock },
+    { id: 'about', label: t.navAbout, icon: Info },
+  ];
 
   const appendUniqueMessage = useCallback((incoming: ChatMessage) => {
     setMessages((prev) =>
@@ -113,7 +227,7 @@ export const GuestPortalPage: React.FC = () => {
     });
   }, []);
 
-  // 1. Inspect QR token validity
+  // 1. Inspect QR token validity & auto-resolve the room number bound to this QR
   useEffect(() => {
     if (!qrToken) {
       setQrExpiredMessage('Missing QR code. Please scan your room QR card again.');
@@ -123,11 +237,16 @@ export const GuestPortalPage: React.FC = () => {
 
     setQrCheckLoading(true);
     publicApi
-      .get<ApiSuccessResponse<{ valid: boolean; hotelName: string }>>(
+      .get<ApiSuccessResponse<{ valid: boolean; hotelName: string; roomNumber?: string }>>(
         `/auth/guest/qr/${encodeURIComponent(qrToken)}`
       )
       .then((res) => {
         setHotelName(res.data.data.hotelName || 'Hotel Signature Inn');
+        const resolvedRoom = res.data.data.roomNumber || '';
+        setQrRoomNumber(resolvedRoom);
+        if (resolvedRoom) {
+          setRoomNumber(resolvedRoom);
+        }
         setQrExpiredMessage(null);
       })
       .catch((err) => {
@@ -184,7 +303,7 @@ export const GuestPortalPage: React.FC = () => {
       .finally(() => setInfoLoading(false));
   }, [isAuthenticatedForThisQr, refreshHotelStaticContent]);
 
-  // 3. Real-time Socket.IO events (including live Admin updates to Menu Images & Timings)
+  // 3. Real-time Socket.IO events
   useEffect(() => {
     if (!socket) return;
 
@@ -253,31 +372,32 @@ export const GuestPortalPage: React.FC = () => {
     setVerifying(true);
     setVerifyError(null);
     try {
+      const effectiveRoom = (qrRoomNumber || roomNumber).trim();
       const res = await publicApi.post<
         ApiSuccessResponse<{ token: string; session: GuestSessionInfo }>
       >('/auth/guest/verify', {
         qrToken,
-        roomNumber: roomNumber.trim(),
+        ...(effectiveRoom ? { roomNumber: effectiveRoom } : {}),
         lastName: lastName.trim(),
       });
       setShowWelcome3D(true);
       setGuestAuth(res.data.data.token, res.data.data.session);
     } catch (err) {
       setVerifyError(
-        extractErrorMessage(err, 'Please check your Room Number and Last Name.')
+        extractErrorMessage(err, 'Please check your Last Name and try again.')
       );
     } finally {
       setVerifying(false);
     }
   };
 
-  const sendMessageText = async (textToSend: string) => {
+  // Keep draft intact until backend confirms delivery; preserve typed text automatically if send fails
+  const sendMessageText = async (textToSend: string, clearDraftOnSuccess = false) => {
     const trimmed = textToSend.trim();
     if (!trimmed || sending) return;
 
     setSending(true);
     setChatError(null);
-    setDraftText('');
 
     try {
       const res = await guestApi.post<
@@ -288,14 +408,19 @@ export const GuestPortalPage: React.FC = () => {
         }>
       >('/chat/message', { text: trimmed });
 
+      if (clearDraftOnSuccess) {
+        setDraftText('');
+      }
       appendUniqueMessage(res.data.data.guestMessage);
       appendUniqueMessage(res.data.data.aiMessage);
       if (res.data.data.serviceRequest) {
         upsertRequest(res.data.data.serviceRequest);
       }
     } catch (err) {
-      setChatError(extractErrorMessage(err, 'Failed to send message'));
-      setDraftText(trimmed);
+      if (clearDraftOnSuccess) {
+        setDraftText(trimmed);
+      }
+      setChatError(`${extractErrorMessage(err, 'Failed to send message')} — ${t.sendKeptDraftNote}`);
     } finally {
       setSending(false);
     }
@@ -309,9 +434,7 @@ export const GuestPortalPage: React.FC = () => {
   if (qrCheckLoading) {
     return (
       <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
-        <div className="text-sm font-semibold text-neutral-700">
-          Loading Hotel Concierge...
-        </div>
+        <div className="text-sm font-semibold text-neutral-700">{t.loadingConcierge}</div>
       </div>
     );
   }
@@ -320,6 +443,9 @@ export const GuestPortalPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
         <div className="card-surface max-w-md w-full p-8 text-center space-y-4">
+          <div className="flex justify-end">
+            <GuestLanguageSwitcher lang={uiLang} onChange={handleLangChange} />
+          </div>
           <div className="mx-auto h-12 w-12 rounded-2xl bg-[#FBF5E6] border border-[#DFC484] flex items-center justify-center text-[#9A7018]">
             <ShieldAlert className="h-6 w-6" />
           </div>
@@ -348,21 +474,34 @@ export const GuestPortalPage: React.FC = () => {
           className="relative z-10 card-surface max-w-md w-full p-7 md:p-8 border-t-4 border-t-[#C89B3C] animate-fade-up-3d"
         >
           <form onSubmit={(e) => void handleVerifySubmit(e)} className="space-y-5 preserve-3d">
-            <div className="flex items-center gap-3">
-              <div className="emblem-3d h-12 w-12 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
-                <Building2 className="h-6 w-6" />
-              </div>
-              <div className="depth-z-10">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#9A7018]">
-                  24/7 Digital Room Keycard
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="emblem-3d h-12 w-12 shrink-0 rounded-xl bg-[#111111] flex items-center justify-center text-[#C89B3C]">
+                  <Building2 className="h-6 w-6" />
                 </div>
-                <h1 className="font-serif text-xl font-bold text-[#111111]">{hotelName}</h1>
+                <div className="depth-z-10 min-w-0">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#9A7018]">
+                    {t.keycardBadge}
+                  </div>
+                  <h1 className="font-serif text-xl font-bold text-[#111111] truncate">
+                    {hotelName}
+                  </h1>
+                </div>
               </div>
+
+              <GuestLanguageSwitcher lang={uiLang} onChange={handleLangChange} />
             </div>
 
+            {qrRoomNumber && (
+              <div className="inline-flex items-center gap-2 rounded-xl bg-[#111111] px-3.5 py-1.5 text-xs font-bold text-[#F5D061]">
+                <span>{t.roomLabel(qrRoomNumber)}</span>
+              </div>
+            )}
+
             <p className="text-sm text-neutral-700 leading-relaxed">
-              Enter your <strong>Room Number</strong> and <strong>Last Name</strong> to browse our
-              Menu, Hotel Timings, Wi-Fi details, and chat with the AI Concierge.
+              {qrRoomNumber
+                ? t.loginPromptRoomKnown(qrRoomNumber)
+                : t.loginPromptRoomUnknown}
             </p>
 
             {verifyError && (
@@ -371,36 +510,39 @@ export const GuestPortalPage: React.FC = () => {
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-bold text-[#111111] mb-1.5">
-                Room Number
-              </label>
-              <input
-                type="text"
-                required
-                value={roomNumber}
-                onChange={(e) => setRoomNumber(e.target.value)}
-                placeholder="e.g. 101"
-                className="input-field"
-              />
-            </div>
+            {!qrRoomNumber && (
+              <div>
+                <label className="block text-xs font-bold text-[#111111] mb-1.5">
+                  {t.roomNumberLabel}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={roomNumber}
+                  onChange={(e) => setRoomNumber(e.target.value)}
+                  placeholder="e.g. 101"
+                  className="input-field"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-[#111111] mb-1.5">
-                Last Name
+                {t.lastNameLabel}
               </label>
               <input
                 type="text"
                 required
+                autoFocus
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                placeholder="e.g. Winston"
+                placeholder={t.lastNamePlaceholder}
                 className="input-field"
               />
             </div>
 
             <button type="submit" disabled={verifying} className="btn-black w-full py-3">
-              {verifying ? 'Signing In...' : 'Enter Guest Portal'}
+              {verifying ? t.signingIn : t.enterPortal}
             </button>
           </form>
         </Tilt3DCard>
@@ -430,7 +572,7 @@ export const GuestPortalPage: React.FC = () => {
             </div>
             <div className="inline-flex items-center gap-1.5 mt-0.5">
               <span className="rounded bg-[#111111] px-2 py-0.5 text-[11px] font-bold text-[#F5D061]">
-                Room {guestSession.roomNumber}
+                {t.roomLabel(guestSession.roomNumber)}
               </span>
             </div>
           </div>
@@ -438,7 +580,7 @@ export const GuestPortalPage: React.FC = () => {
 
         <div className="space-y-2">
           <div className="px-2 text-[11px] font-bold uppercase tracking-widest text-neutral-500">
-            Guest Menu
+            {t.guestMenuTitle}
           </div>
 
           <nav className="flex flex-col items-start space-y-2">
@@ -469,6 +611,10 @@ export const GuestPortalPage: React.FC = () => {
       </div>
 
       <div className="space-y-3 pt-5 border-t border-[#E2DACB]">
+        <div className="flex items-center justify-between">
+          <GuestLanguageSwitcher lang={uiLang} onChange={handleLangChange} />
+        </div>
+
         <div className="rounded-xl bg-[#F9F6F0] border border-[#E2DACB] px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#111111] truncate">
@@ -476,14 +622,22 @@ export const GuestPortalPage: React.FC = () => {
             </span>
             <span
               className={`text-[10px] font-bold ${
-                isConnected ? 'text-emerald-700' : 'text-neutral-500'
+                isConnected
+                  ? 'text-emerald-700'
+                  : isReconnecting
+                  ? 'text-amber-700'
+                  : 'text-neutral-500'
               }`}
             >
-              {isConnected ? '● Online' : 'Syncing'}
+              {isConnected
+                ? `● ${t.online}`
+                : isReconnecting
+                ? t.reconnecting
+                : t.connecting}
             </span>
           </div>
           <div className="text-[11px] text-neutral-600 mt-0.5">
-            Active Room {guestSession.roomNumber} Stay
+            {t.activeStayLine(guestSession.roomNumber)}
           </div>
         </div>
 
@@ -496,7 +650,7 @@ export const GuestPortalPage: React.FC = () => {
           className="btn-outline !px-0 !text-xs"
         >
           <LogOut className="h-4 w-4" />
-          Sign Out
+          {t.signOut}
         </button>
       </div>
     </div>
@@ -555,31 +709,47 @@ export const GuestPortalPage: React.FC = () => {
                   {GUEST_NAV_ITEMS.find((n) => n.id === activeTab)?.label}
                 </span>
                 <span className="md:hidden rounded bg-[#111111] px-2 py-0.5 text-[10px] font-bold text-[#F5D061] shrink-0">
-                  Room {guestSession.roomNumber}
+                  {t.roomLabel(guestSession.roomNumber)}
                 </span>
               </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('chat');
-              setShowRequestsDrawer((v) => !v);
-            }}
-            className="btn-outline !py-1.5 !px-3 !text-xs"
-          >
-            <ClipboardCheck className="h-4 w-4 text-[#C89B3C]" />
-            My Requests ({requests.length})
-            {openRequestsCount > 0 && (
-              <span className="rounded-full bg-[#C89B3C] px-1.5 py-0.5 text-[10px] font-bold text-[#111111]">
-                {openRequestsCount}
+          <div className="flex items-center gap-2 shrink-0">
+            {isReconnecting && (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 animate-pulse"
+              >
+                <WifiOff className="h-3 w-3" />
+                {t.reconnecting}
               </span>
             )}
-          </button>
+
+            <div className="md:hidden">
+              <GuestLanguageSwitcher lang={uiLang} onChange={handleLangChange} />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('chat');
+                setShowRequestsDrawer((v) => !v);
+              }}
+              className="btn-outline !py-1.5 !px-3 !text-xs"
+            >
+              <ClipboardCheck className="h-4 w-4 text-[#C89B3C]" />
+              <span className="hidden sm:inline">{t.myRequests}</span> ({requests.length})
+              {openRequestsCount > 0 && (
+                <span className="rounded-full bg-[#C89B3C] px-1.5 py-0.5 text-[10px] font-bold text-[#111111]">
+                  {openRequestsCount}
+                </span>
+              )}
+            </button>
+          </div>
         </header>
 
-        {/* Mobile Quick Nav Strip so phone QR users see all 4 sections immediately */}
+        {/* Mobile Quick Nav Strip */}
         <div className="md:hidden border-b border-[#E2DACB] bg-white/88 backdrop-blur-md px-3 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar shrink-0">
           {GUEST_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -608,6 +778,7 @@ export const GuestPortalPage: React.FC = () => {
             <GuestMenuView
               menuImages={menuImages}
               loading={infoLoading}
+              uiLang={uiLang}
               onGoToOrderChat={handleGoToOrderChat}
             />
           </div>
@@ -618,6 +789,7 @@ export const GuestPortalPage: React.FC = () => {
             <GuestTimingsView
               timings={timings}
               loading={infoLoading}
+              uiLang={uiLang}
             />
           </div>
         )}
@@ -627,6 +799,7 @@ export const GuestPortalPage: React.FC = () => {
             <GuestAboutHotelView
               hotel={hotelProfile}
               loading={infoLoading}
+              uiLang={uiLang}
             />
           </div>
         )}
@@ -634,27 +807,55 @@ export const GuestPortalPage: React.FC = () => {
         {activeTab === 'chat' && (
           <div className="flex-1 flex flex-col overflow-hidden max-w-4xl w-full mx-auto">
             {showRequestsDrawer && (
-              <div className="border-b border-[#E2DACB] bg-[#FBF5E6] px-4 py-3 max-h-56 overflow-y-auto space-y-2 shrink-0">
-                <div className="text-xs font-bold text-[#111111]">
-                  Room {guestSession.roomNumber} Active & Past Requests
+              <div className="border-b border-[#E2DACB] bg-[#FBF5E6] px-4 py-3 max-h-72 overflow-y-auto space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-[#111111]">
+                    {t.requestsTitle(guestSession.roomNumber)}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRequestsDrawer(false)}
+                    className="text-neutral-500 hover:text-[#111111]"
+                    aria-label={t.closeBtn}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
+
                 {requests.length === 0 ? (
-                  <p className="text-xs text-neutral-600 py-1">No requests placed yet.</p>
+                  <p className="text-xs text-neutral-600 py-1">{t.noRequestsYet}</p>
                 ) : (
                   requests.map((req) => (
                     <div
                       key={req._id}
-                      className="rounded-xl border border-[#DFC484] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                      className="rounded-xl border border-[#DFC484] bg-white px-3.5 py-2.5 text-xs shadow-sm"
                     >
-                      <div className="min-w-0">
-                        <div className="mb-0.5">
-                          <DepartmentBadge department={req.department} />
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <DepartmentBadge department={req.department} />
+                            <span className="text-[10px] font-medium text-neutral-500">
+                              • {formatRelativeTime(req.createdAt, uiLang)}
+                            </span>
+                            {req.etaMinutes && req.status === 'in_progress' && (
+                              <span className="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                {t.etaBadge(req.etaMinutes)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[#111111] font-semibold">
+                            {req.summaryText}
+                          </div>
+                          {req.staffNote && (
+                            <div className="text-[11px] text-neutral-600 mt-0.5 italic">
+                              “{req.staffNote}”
+                            </div>
+                          )}
                         </div>
-                        <div className="text-[#111111] font-semibold truncate">
-                          {req.summaryText}
-                        </div>
+                        <RequestStatusBadge status={req.status} />
                       </div>
-                      <RequestStatusBadge status={req.status} />
+
+                      <RequestProgressStepper status={req.status} uiLang={uiLang} />
                     </div>
                   ))
                 )}
@@ -673,12 +874,10 @@ export const GuestPortalPage: React.FC = () => {
                       <Sparkles className="h-5 w-5" />
                     </div>
                     <p className="font-serif text-lg font-bold text-[#111111] depth-z-10">
-                      Welcome to Room {guestSession.roomNumber}, {guestSession.firstName}!
+                      {t.welcomeRoomTitle(guestSession.roomNumber, guestSession.firstName)}
                     </p>
                     <p className="text-xs text-neutral-600 max-w-md mx-auto leading-relaxed">
-                      Browse our <strong>Menu</strong>, <strong>Timings</strong>, and{' '}
-                      <strong>About the Hotel</strong> in the sidebar—then message here in any
-                      language to order food or request room service.
+                      {t.welcomeRoomBody}
                     </p>
                     <div className="pt-1 depth-z-10">
                       <button
@@ -687,7 +886,7 @@ export const GuestPortalPage: React.FC = () => {
                         className="btn-outline !text-xs !text-[#9A7018]"
                       >
                         <UtensilsCrossed className="h-3.5 w-3.5" />
-                        Browse Dining Menu →
+                        {t.browseMenuBtn}
                       </button>
                     </div>
                   </Tilt3DCard>
@@ -710,7 +909,7 @@ export const GuestPortalPage: React.FC = () => {
                       <span className="typing-dot" />
                     </div>
                     <span className="text-xs font-medium text-neutral-500">
-                      Concierge is replying
+                      {t.conciergeReplying}
                     </span>
                   </div>
                 </div>
@@ -730,7 +929,7 @@ export const GuestPortalPage: React.FC = () => {
               {isWaitingForOrderPermission ? (
                 <div className="rounded-xl border-2 border-[#C89B3C] bg-[#FBF5E6] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 animate-pop-in-3d animate-gold-pulse">
                   <span className="text-xs font-bold text-[#111111]">
-                    Confirm placing this menu order?
+                    {t.confirmOrderTitle}
                   </span>
                   <div className="flex items-center gap-4">
                     <button
@@ -740,7 +939,7 @@ export const GuestPortalPage: React.FC = () => {
                       className="btn-outline !text-xs !text-[#9A7018]"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      Yes, Place Order
+                      {t.yesPlaceOrder}
                     </button>
                     <button
                       type="button"
@@ -748,7 +947,7 @@ export const GuestPortalPage: React.FC = () => {
                       onClick={() => void sendMessageText('No, please cancel the order.')}
                       className="btn-danger !text-xs"
                     >
-                      Cancel
+                      {t.cancelBtn}
                     </button>
                   </div>
                 </div>
@@ -756,6 +955,7 @@ export const GuestPortalPage: React.FC = () => {
                 <QuickReplyBar
                   chips={quickReplies}
                   disabled={sending}
+                  uiLang={uiLang}
                   onSelect={(prompt) => void sendMessageText(prompt)}
                 />
               )}
@@ -763,7 +963,7 @@ export const GuestPortalPage: React.FC = () => {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void sendMessageText(draftText);
+                  void sendMessageText(draftText, true);
                 }}
                 className="flex items-center gap-2"
               >
@@ -773,7 +973,7 @@ export const GuestPortalPage: React.FC = () => {
                   maxLength={1000}
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}
-                  placeholder="Tell the AI what to order or request for your room..."
+                  placeholder={t.chatPlaceholder}
                   className="input-field flex-1"
                 />
                 <button
@@ -782,7 +982,7 @@ export const GuestPortalPage: React.FC = () => {
                   className="btn-gold !px-5 !py-2.5 shrink-0"
                 >
                   <Send className="h-4 w-4" />
-                  Send
+                  {t.sendBtn}
                 </button>
               </form>
             </div>
@@ -796,6 +996,7 @@ export const GuestPortalPage: React.FC = () => {
           roomNumber={guestSession.roomNumber}
           guestFirstName={guestSession.firstName}
           guestLastName={guestSession.lastName}
+          uiLang={uiLang}
           onComplete={() => setShowWelcome3D(false)}
         />
       )}

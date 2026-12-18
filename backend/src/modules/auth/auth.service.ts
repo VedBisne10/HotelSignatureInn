@@ -222,6 +222,7 @@ export const inspectGuestQrToken = async (qrToken: string) =>
     return {
       valid: true,
       hotelName: resolvedHotelName,
+      roomNumber: qrRecord.roomNumber,
       expiresAt: qrRecord.expiresAt || stay.expectedCheckOutAt,
     };
   });
@@ -260,7 +261,7 @@ export const verifyGuestQrAccess = async ({
     );
   }
 
-  const normalizedRoom = roomNumber.trim().toLowerCase();
+  const normalizedRoom = (roomNumber || qrRecord.roomNumber).trim().toLowerCase();
   if (
     qrRecord.roomNumber.trim().toLowerCase() !== normalizedRoom ||
     stay.roomNumber.trim().toLowerCase() !== normalizedRoom

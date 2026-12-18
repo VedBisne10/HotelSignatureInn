@@ -16,6 +16,9 @@ export interface IServiceRequest {
   status: RequestStatus;
   priority: RequestPriority;
   assignedTo?: Types.ObjectId;
+  startedAt?: Date;
+  etaMinutes?: number;
+  staffNote?: string;
   reassignedFrom?: DepartmentCode;
   reassignedBy?: Types.ObjectId;
   completedBy?: Types.ObjectId;

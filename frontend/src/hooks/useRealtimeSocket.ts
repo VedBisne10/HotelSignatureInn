@@ -20,6 +20,7 @@ export const SOCKET_EVENTS = {
 
 export const useRealtimeSocket = (token: string | null) => {
   const [isConnected, setIsConnected] = useState(false);
+  const [hasConnectedOnce, setHasConnectedOnce] = useState(false);
   const socketRef = useRef<Socket | null>(null);
   const [socketInstance, setSocketInstance] = useState<Socket | null>(null);
 
@@ -31,6 +32,7 @@ export const useRealtimeSocket = (token: string | null) => {
       }
       setSocketInstance(null);
       setIsConnected(false);
+      setHasConnectedOnce(false);
       return;
     }
 
@@ -38,7 +40,10 @@ export const useRealtimeSocket = (token: string | null) => {
     socketRef.current = socket;
     setSocketInstance(socket);
 
-    const onConnect = () => setIsConnected(true);
+    const onConnect = () => {
+      setIsConnected(true);
+      setHasConnectedOnce(true);
+    };
     const onDisconnect = () => setIsConnected(false);
 
     socket.on('connect', onConnect);
@@ -52,5 +57,9 @@ export const useRealtimeSocket = (token: string | null) => {
     };
   }, [token]);
 
-  return { socket: socketInstance, isConnected };
+  return {
+    socket: socketInstance,
+    isConnected,
+    isReconnecting: Boolean(token && hasConnectedOnce && !isConnected),
+  };
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   Copy,
@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { extractErrorMessage, staffApi } from '../../services/api';
-import { ApiSuccessResponse, GuestStayRecord, QRCodeRecord } from '../../types';
+import { ApiSuccessResponse, GuestStayRecord, HotelProfile, QRCodeRecord } from '../../types';
 
 interface QrPrintModalProps {
   stay: GuestStayRecord;
@@ -30,6 +30,14 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [hotelProfile, setHotelProfile] = useState<HotelProfile | null>(null);
+
+  useEffect(() => {
+    staffApi
+      .get<ApiSuccessResponse<HotelProfile>>('/hotels/profile')
+      .then((res) => setHotelProfile(res.data.data))
+      .catch(() => undefined);
+  }, []);
 
   const primaryRoomQr = qrCodes[0];
 
@@ -132,6 +140,27 @@ export const QrPrintModal: React.FC<QrPrintModalProps> = ({
               Scan QR &amp; sign in with <strong>Room {stay.roomNumber}</strong> +{' '}
               <strong>Your Last Name</strong>
             </div>
+
+            {(hotelProfile?.wifiSsid || hotelProfile?.wifiPassword) && (
+              <div className="mt-2 rounded-xl border border-[#E2DACB] bg-[#F9F6F0] px-3 py-2 text-[11px] text-[#111111] w-full space-y-0.5">
+                <div className="inline-flex items-center justify-center gap-1 font-bold text-[#9A7018]">
+                  <Wifi className="h-3 w-3" />
+                  <span>Hotel Wi-Fi</span>
+                </div>
+                {hotelProfile.wifiSsid && (
+                  <div>
+                    <span className="text-neutral-600">Network: </span>
+                    <strong className="font-mono">{hotelProfile.wifiSsid}</strong>
+                  </div>
+                )}
+                {hotelProfile.wifiPassword && (
+                  <div>
+                    <span className="text-neutral-600">Password: </span>
+                    <strong className="font-mono">{hotelProfile.wifiPassword}</strong>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="mt-3 text-xs text-neutral-700 flex items-center justify-center gap-1.5 flex-wrap print:hidden">
               <Users className="h-3.5 w-3.5 text-[#9A7018]" />

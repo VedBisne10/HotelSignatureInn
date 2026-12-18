@@ -9,9 +9,15 @@ import {
   ensureRoomQrCode,
   syncQrDocsToCurrentNetworkUrl,
 } from '../qr-codes/qrcodes.service';
+import { ServiceRequestModel } from '../requests/requests.model';
 import { RoomModel } from '../rooms/rooms.model';
 import { GuestSessionModel } from './guestsessions.model';
-import { CheckInInput, GuestMemberInput } from './guestsessions.validation';
+import {
+  CheckInInput,
+  ExtendStayInput,
+  GuestMemberInput,
+  TransferRoomInput,
+} from './guestsessions.validation';
 
 const canSaveDoc = (doc: { save?: unknown }): boolean =>
   typeof doc.save === 'function' &&
@@ -283,5 +289,184 @@ export const checkOutStay = async (stayId: string, staffId?: string) => {
   return {
     stay,
     revokedQrCount: deactivateResult.modifiedCount ?? 0,
+  };
+};
+
+export const extendStay = async (stayId: string, input: ExtendStayInput) => {
+  const stay = await GuestSessionModel.findById(stayId);
+  if (!stay) {
+    throw new AppError('Stay session not found.', 404, 'STAY_NOT_FOUND');
+  }
+  if (stay.status !== 'active') {
+    throw new AppError('Cannot extend a checked-out stay.', 400, 'STAY_NOT_ACTIVE');
+  }
+
+  const baseMs = Math.max(Date.now(), new Date(stay.expectedCheckOutAt).getTime());
+  const nextCheckOut = new Date(baseMs + input.additionalNights * 24 * 60 * 60 * 1000);
+  stay.expectedCheckOutAt = nextCheckOut;
+  await stay.save();
+
+  await QRCodeModel.updateMany(
+    {
+      $or: [{ stayId: stay._id }, { roomNumber: stay.roomNumber }],
+      status: 'active',
+    },
+    { $set: { expiresAt: nextCheckOut } }
+  );
+
+  emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
+    section: 'rooms',
+    roomNumber: stay.roomNumber,
+    updatedAt: new Date().toISOString(),
+  });
+
+  return { stay };
+};
+
+export const transferStayRoom = async (stayId: string, input: TransferRoomInput) => {
+  const stay = await GuestSessionModel.findById(stayId);
+  if (!stay) {
+    throw new AppError('Stay session not found.', 404, 'STAY_NOT_FOUND');
+  }
+  if (stay.status !== 'active') {
+    throw new AppError('Cannot transfer a checked-out stay.', 400, 'STAY_NOT_ACTIVE');
+  }
+
+  const previousRoomNumber = stay.roomNumber;
+  const targetRoomNumber = input.targetRoomNumber.trim();
+  if (previousRoomNumber.trim().toLowerCase() === targetRoomNumber.toLowerCase()) {
+    throw new AppError(
+      `Guest is already in Room ${previousRoomNumber}.`,
+      400,
+      'SAME_ROOM_TRANSFER'
+    );
+  }
+
+  const targetRoom = await RoomModel.findOne({ roomNumber: targetRoomNumber, isActive: true });
+  if (!targetRoom) {
+    throw new AppError(`Target Room ${targetRoomNumber} not found.`, 404, 'ROOM_NOT_FOUND');
+  }
+  if (targetRoom.status === 'maintenance') {
+    throw new AppError(
+      `Room ${targetRoom.roomNumber} is currently under maintenance.`,
+      400,
+      'ROOM_IN_MAINTENANCE'
+    );
+  }
+
+  const conflictingStay = await GuestSessionModel.findOne({
+    roomNumber: targetRoom.roomNumber,
+    status: 'active',
+  });
+  if (conflictingStay || targetRoom.status === 'occupied') {
+    throw new AppError(
+      `Room ${targetRoom.roomNumber} is already occupied.`,
+      409,
+      'ROOM_ALREADY_OCCUPIED'
+    );
+  }
+
+  const now = new Date();
+
+  // 1. Deactivate old room's permanent QR back to standby
+  await QRCodeModel.updateMany(
+    {
+      $or: [{ stayId: stay._id }, { roomNumber: previousRoomNumber }],
+      status: 'active',
+    },
+    {
+      $set: { status: 'inactive', revokedAt: now },
+      $unset: {
+        stayId: '',
+        expiresAt: '',
+        guestMemberId: '',
+        guestFirstName: '',
+        guestLastName: '',
+      },
+    }
+  );
+
+  // 2. Flip room occupancy flags
+  await RoomModel.findOneAndUpdate(
+    { roomNumber: previousRoomNumber },
+    { $set: { status: 'available' } }
+  );
+  await RoomModel.findOneAndUpdate(
+    { roomNumber: targetRoom.roomNumber },
+    { $set: { status: 'occupied' } }
+  );
+
+  // 3. Activate target room's permanent QR for this existing stay (preserving stayId & chat history)
+  const targetQr = await ensureRoomQrCode(
+    targetRoom.roomNumber,
+    targetRoom._id as mongoose.Types.ObjectId
+  );
+  const generatedQr = await generateGuestQRCode(targetQr.qrToken);
+
+  const primaryGuest = stay.guests[0];
+  targetQr.status = 'active';
+  targetQr.stayId = stay._id as mongoose.Types.ObjectId;
+  targetQr.expiresAt = stay.expectedCheckOutAt;
+  targetQr.activatedAt = now;
+  targetQr.set('revokedAt', undefined);
+  targetQr.guestChatUrl = generatedQr.guestChatUrl;
+  if (primaryGuest) {
+    targetQr.guestMemberId = primaryGuest._id;
+    targetQr.guestFirstName = primaryGuest.firstName;
+    targetQr.guestLastName = primaryGuest.lastName;
+  }
+  if (canSaveDoc(targetQr)) {
+    await targetQr.save();
+  }
+
+  // 4. Update stay's room assignment & guest tokens while preserving stayId + chat transcript
+  stay.roomNumber = targetRoom.roomNumber;
+  stay.roomId = targetRoom._id as mongoose.Types.ObjectId;
+  for (const guest of stay.guests) {
+    guest.qrToken = targetQr.qrToken;
+  }
+  await stay.save();
+
+  const canUpdateRequests =
+    mongoose.connection.readyState === 1 ||
+    'mock' in (ServiceRequestModel.updateMany as unknown as Record<string, unknown>);
+  if (canUpdateRequests) {
+    await ServiceRequestModel.updateMany(
+      { stayId: stay._id },
+      { $set: { roomNumber: targetRoom.roomNumber } }
+    );
+  }
+
+  const canLogTransfer =
+    mongoose.connection.readyState === 1 ||
+    'mock' in (ChatMessageModel.create as unknown as Record<string, unknown>);
+  if (canLogTransfer) {
+    const transferNotice = await ChatMessageModel.create({
+      stayId: stay._id,
+      sender: 'system',
+      text: `Room transferred from Room ${previousRoomNumber} to Room ${targetRoom.roomNumber}. Your chat history has been preserved—scan the QR card in Room ${targetRoom.roomNumber} to continue.`,
+      detectedLanguage: 'en',
+      intent: 'info_query',
+    });
+    emitToStay(String(stay._id), SOCKET_EVENTS.CHAT_NEW_MESSAGE, transferNotice);
+  }
+
+  emitToAllConnected(SOCKET_EVENTS.HOTEL_CONTENT_UPDATED, {
+    section: 'rooms',
+    roomNumber: targetRoom.roomNumber,
+    updatedAt: now.toISOString(),
+  });
+
+  return {
+    stay,
+    previousRoomNumber,
+    targetRoomNumber: targetRoom.roomNumber,
+    qrCodes: [
+      {
+        ...targetQr.toObject(),
+        guestChatUrl: generatedQr.guestChatUrl,
+        qrDataUrl: generatedQr.qrDataUrl,
+      },
+    ],
   };
 };

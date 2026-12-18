@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { extractErrorMessage, staffApi } from '../../services/api';
-import { ApiSuccessResponse, QRCodeRecord } from '../../types';
+import { ApiSuccessResponse, HotelProfile, QRCodeRecord } from '../../types';
 
 interface RoomQrDirectoryModalProps {
   canRegenerate?: boolean;
@@ -24,6 +24,7 @@ export const RoomQrDirectoryModal: React.FC<RoomQrDirectoryModalProps> = ({
   onClose,
 }) => {
   const [roomQrs, setRoomQrs] = useState<QRCodeRecord[]>([]);
+  const [hotelProfile, setHotelProfile] = useState<HotelProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<number | 'all'>('all');
@@ -35,8 +36,16 @@ export const RoomQrDirectoryModal: React.FC<RoomQrDirectoryModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await staffApi.get<ApiSuccessResponse<QRCodeRecord[]>>('/qr-codes/rooms');
-      setRoomQrs(res.data.data);
+      const [qrRes, profileRes] = await Promise.all([
+        staffApi.get<ApiSuccessResponse<QRCodeRecord[]>>('/qr-codes/rooms'),
+        staffApi
+          .get<ApiSuccessResponse<HotelProfile>>('/hotels/profile')
+          .catch(() => null),
+      ]);
+      setRoomQrs(qrRes.data.data);
+      if (profileRes?.data?.data) {
+        setHotelProfile(profileRes.data.data);
+      }
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load room QR codes'));
     } finally {
@@ -237,6 +246,27 @@ export const RoomQrDirectoryModal: React.FC<RoomQrDirectoryModalProps> = ({
                     Scan QR &amp; sign in with <strong>Room {qr.roomNumber}</strong> +{' '}
                     <strong>Your Last Name</strong>
                   </div>
+
+                  {(hotelProfile?.wifiSsid || hotelProfile?.wifiPassword) && (
+                    <div className="mt-2 rounded-xl border border-[#E2DACB] bg-[#F9F6F0] px-3 py-2 text-[11px] text-[#111111] w-full space-y-0.5">
+                      <div className="inline-flex items-center justify-center gap-1 font-bold text-[#9A7018]">
+                        <Wifi className="h-3 w-3" />
+                        <span>Hotel Wi-Fi</span>
+                      </div>
+                      {hotelProfile.wifiSsid && (
+                        <div>
+                          <span className="text-neutral-600">Network: </span>
+                          <strong className="font-mono">{hotelProfile.wifiSsid}</strong>
+                        </div>
+                      )}
+                      {hotelProfile.wifiPassword && (
+                        <div>
+                          <span className="text-neutral-600">Password: </span>
+                          <strong className="font-mono">{hotelProfile.wifiPassword}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {qr.activeGuestNames && (
                     <div className="mt-2 text-[11px] font-medium text-emerald-800 print:hidden">

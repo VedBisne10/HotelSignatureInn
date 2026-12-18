@@ -3,7 +3,10 @@ import { ConciergeBell, QrCode } from 'lucide-react';
 import { CheckInAndStaysPanel } from '../../components/forms/CheckInAndStaysPanel';
 import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
-import { RequestTicketCard } from '../../components/requests/RequestTicketCard';
+import {
+  RequestStatusUpdateOptions,
+  RequestTicketCard,
+} from '../../components/requests/RequestTicketCard';
 import { useAuth } from '../../context/AuthContext';
 import { SOCKET_EVENTS, useRealtimeSocket } from '../../hooks/useRealtimeSocket';
 import { extractErrorMessage, staffApi } from '../../services/api';
@@ -106,11 +109,15 @@ export const ReceptionPortalPage: React.FC = () => {
     };
   }, [socket, soundEnabled]);
 
-  const handleUpdateStatus = async (requestId: string, status: RequestStatus) => {
+  const handleUpdateStatus = async (
+    requestId: string,
+    status: RequestStatus,
+    options?: RequestStatusUpdateOptions
+  ) => {
     try {
       const res = await staffApi.patch<ApiSuccessResponse<ServiceRequest>>(
         `/requests/${requestId}/status`,
-        { status }
+        { status, ...options }
       );
       setDeskRequests((prev) =>
         prev.map((r) => (r._id === res.data.data._id ? res.data.data : r))

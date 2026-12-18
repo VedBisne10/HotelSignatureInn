@@ -1,16 +1,19 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { QuickReplyChip } from '../../types';
+import { GuestUiLang, translateQuickChipLabel } from '../../utils/guestTranslations';
 
 interface QuickReplyBarProps {
   chips: QuickReplyChip[];
   disabled?: boolean;
+  uiLang?: GuestUiLang;
   onSelect: (prompt: string) => void;
 }
 
 export const QuickReplyBar: React.FC<QuickReplyBarProps> = ({
   chips,
   disabled,
+  uiLang = 'en',
   onSelect,
 }) => {
   if (chips.length === 0) return null;
@@ -26,7 +29,7 @@ export const QuickReplyBar: React.FC<QuickReplyBarProps> = ({
           className="btn-outline shrink-0 !text-xs !px-1 !py-1"
         >
           <Sparkles className="h-3.5 w-3.5 text-[#C89B3C]" />
-          {chip.label}
+          {translateQuickChipLabel(chip.label, chip.id, uiLang)}
         </button>
       ))}
     </div>

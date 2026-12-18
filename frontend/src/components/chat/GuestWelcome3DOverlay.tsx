@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { getGuestUiStrings, GuestUiLang } from '../../utils/guestTranslations';
 
 interface GuestWelcome3DOverlayProps {
   hotelName: string;
   roomNumber: string;
   guestFirstName: string;
   guestLastName: string;
+  uiLang?: GuestUiLang;
   onComplete: () => void;
 }
 
@@ -20,12 +22,14 @@ export const GuestWelcome3DOverlay: React.FC<GuestWelcome3DOverlayProps> = ({
   roomNumber,
   guestFirstName,
   guestLastName,
+  uiLang = 'en',
   onComplete,
 }) => {
   const [closing, setClosing] = useState(false);
+  const t = getGuestUiStrings(uiLang);
 
   const normalizedBrand = hotelName.trim().replace(/^Hotel\s+/i, '') || 'Signature Inn';
-  const welcomeHeadline = `Welcome to ${normalizedBrand}`;
+  const welcomeHeadline = `${t.welcomeToPrefix} ${normalizedBrand}`;
 
   const dismissSmoothly = React.useCallback(() => {
     setClosing((prev) => {
@@ -74,7 +78,7 @@ export const GuestWelcome3DOverlay: React.FC<GuestWelcome3DOverlayProps> = ({
           <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#C89B3C]" />
           <Sparkles className="h-4 w-4 text-[#C89B3C]" />
           <span className="font-serif italic text-sm sm:text-base tracking-wide">
-            Room {roomNumber}
+            {t.roomLabel(roomNumber)}
           </span>
           <Sparkles className="h-4 w-4 text-[#C89B3C]" />
           <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#C89B3C]" />
@@ -86,7 +90,7 @@ export const GuestWelcome3DOverlay: React.FC<GuestWelcome3DOverlayProps> = ({
             textShadow: '0 6px 20px rgba(200, 155, 60, 0.25)',
           }}
         >
-          Welcome to
+          {t.welcomeToPrefix}
         </div>
 
         <h2
@@ -103,14 +107,14 @@ export const GuestWelcome3DOverlay: React.FC<GuestWelcome3DOverlayProps> = ({
         <div className="mx-auto mt-6 mb-5 h-px w-48 sm:w-64 bg-gradient-to-r from-transparent via-[#C89B3C] to-transparent animate-welcome-rule" />
 
         <p className="font-serif italic text-base sm:text-xl text-neutral-700 animate-fade-up-3d stagger-2">
-          Delighted to host you,{' '}
+          {uiLang === 'hi' ? 'आपकी सेवा में, ' : 'Delighted to host you, '}
           <span className="not-italic font-semibold text-[#111111]">
             {guestFirstName} {guestLastName}
           </span>
         </p>
 
         <p className="mt-6 text-[11px] uppercase tracking-[0.28em] font-semibold text-neutral-500 animate-fade-up-3d stagger-3">
-          Tap anywhere to continue
+          {t.tapToContinue}
         </p>
       </div>
 

@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { StaffShellLayout } from '../../components/layout/StaffShellLayout';
 import { StayTranscriptModal } from '../../components/notifications/StayTranscriptModal';
-import { RequestTicketCard } from '../../components/requests/RequestTicketCard';
+import {
+  RequestStatusUpdateOptions,
+  RequestTicketCard,
+} from '../../components/requests/RequestTicketCard';
 import { useAuth } from '../../context/AuthContext';
 import { formatDepartmentLabel, useDepartments } from '../../hooks/useDepartments';
 import { SOCKET_EVENTS, useRealtimeSocket } from '../../hooks/useRealtimeSocket';
@@ -18,7 +21,7 @@ import {
   useNotificationSound,
 } from '../../utils/soundAlert';
 
-type QueueTab = 'active' | 'completed';
+type QueueTab = 'active' | 'pending' | 'in_progress' | 'completed';
 
 export const DepartmentDashboardPage: React.FC = () => {
   const { staffToken, staffUser } = useAuth();
@@ -120,11 +123,15 @@ export const DepartmentDashboardPage: React.FC = () => {
     };
   }, [socket, soundEnabled, staffUser?.role, staffUser?.department, loadRequests]);
 
-  const handleUpdateStatus = async (requestId: string, status: RequestStatus) => {
+  const handleUpdateStatus = async (
+    requestId: string,
+    status: RequestStatus,
+    options?: RequestStatusUpdateOptions
+  ) => {
     try {
       const res = await staffApi.patch<ApiSuccessResponse<ServiceRequest>>(
         `/requests/${requestId}/status`,
-        { status }
+        { status, ...options }
       );
       const updated = res.data.data;
       setRequests((prev) => prev.map((r) => (r._id === updated._id ? updated : r)));
@@ -146,11 +153,17 @@ export const DepartmentDashboardPage: React.FC = () => {
     }
   };
 
-  const filteredRequests = requests.filter((r) =>
-    tab === 'active'
-      ? r.status === 'pending' || r.status === 'in_progress'
-      : r.status === 'completed'
-  );
+  const pendingCount = requests.filter((r) => r.status === 'pending').length;
+  const inProgressCount = requests.filter((r) => r.status === 'in_progress').length;
+  const activeCount = pendingCount + inProgressCount;
+  const completedCount = requests.filter((r) => r.status === 'completed').length;
+
+  const filteredRequests = requests.filter((r) => {
+    if (tab === 'pending') return r.status === 'pending';
+    if (tab === 'in_progress') return r.status === 'in_progress';
+    if (tab === 'active') return r.status === 'pending' || r.status === 'in_progress';
+    return r.status === 'completed';
+  });
 
   const deptTitle = staffUser?.department
     ? `${formatDepartmentLabel(staffUser.department)} Requests`
@@ -173,20 +186,34 @@ export const DepartmentDashboardPage: React.FC = () => {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-[#E2DACB] pb-2">
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-5">
           <button
             type="button"
             onClick={() => setTab('active')}
             className={tab === 'active' ? 'btn-text-tab-active' : 'btn-text-tab'}
           >
-            Pending & Active
+            All Active ({activeCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('pending')}
+            className={tab === 'pending' ? 'btn-text-tab-active' : 'btn-text-tab'}
+          >
+            Pending ({pendingCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('in_progress')}
+            className={tab === 'in_progress' ? 'btn-text-tab-active' : 'btn-text-tab'}
+          >
+            In Progress ({inProgressCount})
           </button>
           <button
             type="button"
             onClick={() => setTab('completed')}
             className={tab === 'completed' ? 'btn-text-tab-active' : 'btn-text-tab'}
           >
-            Completed
+            Completed ({completedCount})
           </button>
         </div>
 

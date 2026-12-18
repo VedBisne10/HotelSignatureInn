@@ -33,7 +33,7 @@ export const qrTokenParamsSchema = z.object({
 
 export const guestVerifyBodySchema = z.object({
   qrToken: z.string().trim().min(12, 'Invalid QR token').max(128),
-  roomNumber: z.string().trim().min(1, 'Room number is required').max(20),
+  roomNumber: z.string().trim().min(1, 'Room number is required').max(20).optional(),
   lastName: z.string().trim().min(1, 'Last name is required').max(80),
 });
 

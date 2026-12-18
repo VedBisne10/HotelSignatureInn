@@ -17,15 +17,18 @@ import {
   HotelTimingRecord,
   MenuImageRecord,
 } from '../../types';
+import { getGuestUiStrings, GuestUiLang } from '../../utils/guestTranslations';
 import { formatDisplayTime } from '../../utils/timeFormat';
 import { Tilt3DCard } from '../common/Tilt3DCard';
 
 export const GuestMenuView: React.FC<{
   menuImages: MenuImageRecord[];
   loading: boolean;
+  uiLang?: GuestUiLang;
   onGoToOrderChat: () => void;
-}> = ({ menuImages, loading, onGoToOrderChat }) => {
+}> = ({ menuImages, loading, uiLang = 'en', onGoToOrderChat }) => {
   const [zoomedImage, setZoomedImage] = useState<MenuImageRecord | null>(null);
+  const t = getGuestUiStrings(uiLang);
 
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-6 animate-fade-up-3d">
@@ -33,16 +36,12 @@ export const GuestMenuView: React.FC<{
       <div className="border-b border-[#E2DACB] pb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-block rounded-full border border-[#DFC484] bg-[#FBF5E6] px-3 py-0.5 text-xs font-bold text-[#9A7018] mb-2">
-            In-Room Dining & Restaurant
+            {t.menuTag}
           </span>
           <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#111111]">
-            Hotel Dining Menu
+            {t.menuHeading}
           </h1>
-          <p className="text-sm text-neutral-600 mt-1 max-w-2xl">
-            Browse our menu pages below (tap any image to zoom in). Once you decide what to order,
-            head to <strong>Request (Chat)</strong> and tell our AI Concierge—it will always seek
-            your permission before placing the order.
-          </p>
+          <p className="text-sm text-neutral-600 mt-1 max-w-2xl">{t.menuSubheading}</p>
         </div>
 
         <button
@@ -51,28 +50,23 @@ export const GuestMenuView: React.FC<{
           className="btn-outline !text-xs !text-[#9A7018] shrink-0"
         >
           <MessageSquare className="h-4 w-4" />
-          Order on Request (Chat) →
+          {t.menuOrderBtn}
         </button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-neutral-600 py-10 text-center">Loading menu...</p>
+        <p className="text-sm text-neutral-600 py-10 text-center">{t.menuLoading}</p>
       ) : menuImages.length === 0 ? (
         <div className="card-surface p-10 text-center space-y-3">
-          <p className="font-serif text-lg font-bold text-[#111111]">
-            Menu Images Coming Soon
-          </p>
-          <p className="text-sm text-neutral-600 max-w-md mx-auto">
-            Our dining menu images are currently being updated by the Hotel Administrator. You can
-            still message us anytime in <strong>Request (Chat)</strong> for assistance!
-          </p>
+          <p className="font-serif text-lg font-bold text-[#111111]">{t.menuEmptyTitle}</p>
+          <p className="text-sm text-neutral-600 max-w-md mx-auto">{t.menuEmptyBody}</p>
           <div className="pt-1">
             <button
               type="button"
               onClick={onGoToOrderChat}
               className="btn-outline !py-2 !px-4 !text-xs"
             >
-              Open Request (Chat) →
+              {t.openChatBtn}
             </button>
           </div>
         </div>
@@ -86,7 +80,7 @@ export const GuestMenuView: React.FC<{
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="rounded-md bg-[#111111] px-2.5 py-0.5 text-xs font-bold text-[#F5D061] shrink-0">
-                    Page {idx + 1}
+                    {t.pageLabel(idx + 1)}
                   </span>
                   <h2 className="font-serif text-base sm:text-lg font-bold text-[#111111] truncate">
                     {img.title}
@@ -99,7 +93,7 @@ export const GuestMenuView: React.FC<{
                   className="btn-outline !py-1.5 !px-3 !text-xs shrink-0"
                 >
                   <ZoomIn className="h-3.5 w-3.5 text-[#9A7018]" />
-                  Zoom
+                  {t.zoomBtn}
                 </button>
               </div>
 
@@ -118,7 +112,7 @@ export const GuestMenuView: React.FC<{
 
           <div className="card-surface p-5 bg-[#FBF5E6] border-2 border-[#DFC484] flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs sm:text-sm font-semibold text-[#111111]">
-              Ready to order? Tell the AI Concierge your dish choices on the Request page.
+              {t.readyToOrder}
             </div>
             <button
               type="button"
@@ -126,7 +120,7 @@ export const GuestMenuView: React.FC<{
               className="btn-outline !text-xs"
             >
               <MessageSquare className="h-4 w-4 text-[#C89B3C]" />
-              Go to Request (Chat) →
+              {t.goToChatBtn}
             </button>
           </div>
         </div>
@@ -151,7 +145,7 @@ export const GuestMenuView: React.FC<{
               className="btn-outline !py-1 !px-3 !text-xs"
             >
               <X className="h-4 w-4" />
-              Close
+              {t.closeBtn}
             </button>
           </div>
           <div
@@ -173,32 +167,28 @@ export const GuestMenuView: React.FC<{
 export const GuestTimingsView: React.FC<{
   timings: HotelTimingRecord[];
   loading: boolean;
-}> = ({ timings, loading }) => {
+  uiLang?: GuestUiLang;
+}> = ({ timings, loading, uiLang = 'en' }) => {
+  const t = getGuestUiStrings(uiLang);
+
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-6 animate-fade-up-3d">
       <div className="border-b border-[#E2DACB] pb-4">
         <span className="inline-block rounded-full border border-[#DFC484] bg-[#FBF5E6] px-3 py-0.5 text-xs font-bold text-[#9A7018] mb-2">
-          Hours & Schedules
+          {t.timingsTag}
         </span>
         <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#111111]">
-          Hotel & Facility Timings
+          {t.timingsHeading}
         </h1>
-        <p className="text-sm text-neutral-600 mt-1">
-          Official daily schedules and facility hours updated by the Hotel Administrator.
-        </p>
+        <p className="text-sm text-neutral-600 mt-1">{t.timingsSubheading}</p>
       </div>
 
       {loading ? (
-        <p className="text-sm text-neutral-600 py-8 text-center">Loading timings...</p>
+        <p className="text-sm text-neutral-600 py-8 text-center">{t.timingsLoading}</p>
       ) : timings.length === 0 ? (
         <div className="card-surface p-10 text-center space-y-2">
-          <p className="font-serif text-lg font-bold text-[#111111]">
-            Timings Being Updated
-          </p>
-          <p className="text-sm text-neutral-600 max-w-md mx-auto">
-            Hotel activity timings will appear here once published by the Administrator. You may
-            also ask Reception anytime in <strong>Request (Chat)</strong>.
-          </p>
+          <p className="font-serif text-lg font-bold text-[#111111]">{t.timingsEmptyTitle}</p>
+          <p className="text-sm text-neutral-600 max-w-md mx-auto">{t.timingsEmptyBody}</p>
         </div>
       ) : (
         <>
@@ -207,10 +197,10 @@ export const GuestTimingsView: React.FC<{
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#FBF5E6] border-b border-[#E2DACB] text-xs font-bold uppercase tracking-wider text-[#111111]">
-                  <th className="py-3.5 px-5">Activity</th>
-                  <th className="py-3.5 px-4">From</th>
-                  <th className="py-3.5 px-4">To</th>
-                  <th className="py-3.5 px-5">Details</th>
+                  <th className="py-3.5 px-5">{t.colActivity}</th>
+                  <th className="py-3.5 px-4">{t.colFrom}</th>
+                  <th className="py-3.5 px-4">{t.colTo}</th>
+                  <th className="py-3.5 px-5">{t.colDetails}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2DACB] text-sm">
@@ -256,11 +246,11 @@ export const GuestTimingsView: React.FC<{
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-neutral-500 font-semibold">From:</span>
+                  <span className="text-neutral-500 font-semibold">{t.colFrom}:</span>
                   <span className="rounded-md bg-[#FBF5E6] border border-[#DFC484] px-2.5 py-0.5 font-bold text-[#111111]">
                     {formatDisplayTime(item.fromTime)}
                   </span>
-                  <span className="text-neutral-500 font-semibold ml-1">To:</span>
+                  <span className="text-neutral-500 font-semibold ml-1">{t.colTo}:</span>
                   <span className="rounded-md bg-[#111111] px-2.5 py-0.5 font-bold text-[#F5D061]">
                     {formatDisplayTime(item.toTime)}
                   </span>
@@ -283,8 +273,10 @@ export const GuestTimingsView: React.FC<{
 export const GuestAboutHotelView: React.FC<{
   hotel: HotelProfile | null;
   loading: boolean;
-}> = ({ hotel, loading }) => {
+  uiLang?: GuestUiLang;
+}> = ({ hotel, loading, uiLang = 'en' }) => {
   const [copiedWifi, setCopiedWifi] = useState(false);
+  const t = getGuestUiStrings(uiLang);
 
   const handleCopyWifi = async (pwd: string) => {
     await navigator.clipboard.writeText(pwd);
@@ -299,21 +291,18 @@ export const GuestAboutHotelView: React.FC<{
     <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-6 animate-fade-up-3d">
       <div className="border-b border-[#E2DACB] pb-4">
         <span className="inline-block rounded-full border border-[#DFC484] bg-[#FBF5E6] px-3 py-0.5 text-xs font-bold text-[#9A7018] mb-2">
-          About the Hotel
+          {t.aboutTag}
         </span>
         <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#111111]">
           {hotel?.name || 'Hotel Signature Inn'}
         </h1>
-        <p className="text-sm text-neutral-600 mt-1">
-          Property overview and guest essentials managed by the Hotel Administrator.
-        </p>
+        <p className="text-sm text-neutral-600 mt-1">{t.aboutSubheading}</p>
       </div>
 
       {loading ? (
-        <p className="text-sm text-neutral-600 py-8 text-center">Loading hotel details...</p>
+        <p className="text-sm text-neutral-600 py-8 text-center">{t.aboutLoading}</p>
       ) : (
         <div className="space-y-5 stage-3d">
-          {/* Hotel Overview / Placeholder for Full About Section */}
           <Tilt3DCard
             maxTiltDeg={6}
             liftPx={5}
@@ -324,7 +313,7 @@ export const GuestAboutHotelView: React.FC<{
                 <Info className="h-4 w-4" />
               </div>
               <h2 className="font-serif text-lg font-bold text-[#111111] depth-z-10">
-                Welcome to {hotel?.name || 'Hotel Signature Inn'}
+                {t.aboutWelcomePrefix(hotel?.name || 'Hotel Signature Inn')}
               </h2>
             </div>
 
@@ -333,11 +322,7 @@ export const GuestAboutHotelView: React.FC<{
                 {hotel.aboutDescription}
               </p>
             ) : (
-              <p className="text-sm text-neutral-600 leading-relaxed">
-                Detailed story, amenities, and highlights about our hotel will be available here
-                soon. Meanwhile, feel free to reach our team anytime via{' '}
-                <strong>Request (Chat)</strong>.
-              </p>
+              <p className="text-sm text-neutral-600 leading-relaxed">{t.aboutPlaceholder}</p>
             )}
           </Tilt3DCard>
 
@@ -355,7 +340,7 @@ export const GuestAboutHotelView: React.FC<{
                         <Wifi className="h-4 w-4" />
                       </div>
                       <h3 className="font-serif text-lg font-bold text-[#111111] depth-z-10">
-                        Complimentary Wi-Fi
+                        {t.wifiTitle}
                       </h3>
                     </div>
                     {hotel.wifiPassword && (
@@ -365,20 +350,20 @@ export const GuestAboutHotelView: React.FC<{
                         className="btn-outline !py-1 !px-2.5 !text-xs depth-z-10"
                       >
                         <Copy className="h-3 w-3" />
-                        {copiedWifi ? 'Copied!' : 'Copy Password'}
+                        {copiedWifi ? t.copiedPassword : t.copyPassword}
                       </button>
                     )}
                   </div>
                   <div className="text-xs space-y-1 text-[#111111]">
                     {hotel.wifiSsid && (
                       <div>
-                        <span className="text-neutral-600">Network: </span>
+                        <span className="text-neutral-600">{t.wifiNetwork}</span>
                         <strong className="font-mono">{hotel.wifiSsid}</strong>
                       </div>
                     )}
                     {hotel.wifiPassword && (
                       <div>
-                        <span className="text-neutral-600">Password: </span>
+                        <span className="text-neutral-600">{t.wifiPassword}</span>
                         <strong className="font-mono">{hotel.wifiPassword}</strong>
                       </div>
                     )}
@@ -397,7 +382,7 @@ export const GuestAboutHotelView: React.FC<{
                       <Building2 className="h-4 w-4" />
                     </div>
                     <h3 className="font-serif text-lg font-bold text-[#111111] depth-z-10">
-                      Property & Front Desk
+                      {t.propertyFrontDesk}
                     </h3>
                   </div>
                   <div className="text-xs text-neutral-700 space-y-1.5">

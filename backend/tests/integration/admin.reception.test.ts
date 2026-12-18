@@ -821,4 +821,167 @@ describe('Phase 3 Admin & Reception APIs + QR Generation', () => {
     expect(deptTgRes.status).toBe(200);
     expect(deptTgRes.body.data.telegramChatId).toBe('-10099887766');
   });
+
+  it('supports stay extension, one-click room transfer, room maintenance lock, and request ETA notes', async () => {
+    const initialCheckout = new Date(Date.now() + 2 * 86400000);
+    const stayDoc = new GuestSessionModel({
+      roomNumber: '101',
+      status: 'active',
+      expectedCheckOutAt: initialCheckout,
+      guests: [
+        {
+          firstName: 'John',
+          lastName: 'Winston',
+          isPrimary: true,
+          qrToken: 'qr-room-101',
+          preferredLanguage: 'en',
+          isActive: true,
+        },
+      ],
+    });
+    vi.spyOn(stayDoc, 'save').mockResolvedValue(stayDoc);
+    vi.spyOn(GuestSessionModel, 'findById').mockResolvedValue(stayDoc);
+    vi.spyOn(QRCodeModel, 'updateMany').mockResolvedValue({
+      acknowledged: true,
+      modifiedCount: 1,
+      matchedCount: 1,
+      upsertedCount: 0,
+      upsertedId: null,
+    });
+
+    // 1. Extend stay by 2 nights
+    const extendRes = await request(app)
+      .patch(`/api/guest-sessions/${stayDoc._id}/extend`)
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ additionalNights: 2 });
+    expect(extendRes.status).toBe(200);
+    expect(new Date(extendRes.body.data.stay.expectedCheckOutAt).getTime()).toBeGreaterThan(
+      initialCheckout.getTime() + 86400000
+    );
+
+    // 2. Maintenance toggle blocks actively occupied room 101, succeeds for unoccupied room 202
+    const room101Doc = new RoomModel({
+      roomNumber: '101',
+      floor: 1,
+      roomType: 'deluxe',
+      status: 'occupied',
+      isActive: true,
+    });
+    const room202Doc = new RoomModel({
+      roomNumber: '202',
+      floor: 2,
+      roomType: 'suite',
+      status: 'available',
+      isActive: true,
+    });
+    vi.spyOn(RoomModel, 'findById').mockResolvedValueOnce(room101Doc);
+    vi.spyOn(GuestSessionModel, 'find').mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue([{ roomNumber: '101' }]),
+    } as unknown as ReturnType<typeof GuestSessionModel.find>);
+
+    const lockedMaintRes = await request(app)
+      .patch(`/api/rooms/${room101Doc._id}`)
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ status: 'maintenance' });
+    expect(lockedMaintRes.status).toBe(400);
+    expect(lockedMaintRes.body.code).toBe('OCCUPIED_ROOM_STATUS_LOCKED');
+
+    vi.spyOn(RoomModel, 'findById').mockResolvedValueOnce(room202Doc);
+    vi.spyOn(GuestSessionModel, 'find').mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue([{ roomNumber: '101' }]),
+    } as unknown as ReturnType<typeof GuestSessionModel.find>);
+    const maintRoomUpdated = new RoomModel({
+      _id: room202Doc._id,
+      roomNumber: '202',
+      floor: 2,
+      roomType: 'suite',
+      status: 'maintenance',
+      isActive: true,
+    });
+    vi.spyOn(RoomModel, 'findByIdAndUpdate').mockResolvedValueOnce(maintRoomUpdated);
+
+    const maintOkRes = await request(app)
+      .patch(`/api/rooms/${room202Doc._id}`)
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ status: 'maintenance' });
+    expect(maintOkRes.status).toBe(200);
+    expect(maintOkRes.body.data.status).toBe('maintenance');
+
+    // 3. Transfer stay to available room 205 -> switches QR, preserves stayId + chat, updates requests
+    const room205Doc = new RoomModel({
+      roomNumber: '205',
+      floor: 2,
+      roomType: 'suite',
+      status: 'available',
+      isActive: true,
+    });
+    const room205Qr = new QRCodeModel({
+      qrToken: 'permanent-room-205-qr',
+      roomNumber: '205',
+      guestChatUrl: 'http://localhost:5173/chat/permanent-room-205-qr',
+      status: 'inactive',
+    });
+    vi.spyOn(room205Qr, 'save').mockResolvedValue(room205Qr);
+    vi.spyOn(RoomModel, 'findOne').mockResolvedValueOnce(room205Doc);
+    vi.spyOn(GuestSessionModel, 'findOne').mockResolvedValueOnce(null);
+    vi.spyOn(RoomModel, 'findOneAndUpdate').mockResolvedValue(room205Doc);
+    vi.spyOn(QRCodeModel, 'findOne').mockResolvedValueOnce(room205Qr);
+    const reqUpdateSpy = vi.spyOn(ServiceRequestModel, 'updateMany').mockResolvedValueOnce({
+      acknowledged: true,
+      modifiedCount: 1,
+      matchedCount: 1,
+      upsertedCount: 0,
+      upsertedId: null,
+    });
+    vi.spyOn(ChatMessageModel, 'create').mockImplementationOnce((async (doc: unknown) => {
+      return new ChatMessageModel(doc as Record<string, unknown>);
+    }) as unknown as typeof ChatMessageModel.create);
+
+    const transferRes = await request(app)
+      .post(`/api/guest-sessions/${stayDoc._id}/transfer-room`)
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ targetRoomNumber: '205' });
+
+    expect(transferRes.status).toBe(200);
+    expect(transferRes.body.data.previousRoomNumber).toBe('101');
+    expect(transferRes.body.data.targetRoomNumber).toBe('205');
+    expect(transferRes.body.data.stay.roomNumber).toBe('205');
+    expect(transferRes.body.data.stay.guests[0].qrToken).toBe('permanent-room-205-qr');
+    expect(room205Qr.status).toBe('active');
+    expect(reqUpdateSpy).toHaveBeenCalledOnce();
+
+    // 4. Department staff can start a request with ETA minutes and an optional staff note
+    const ticketDoc = new ServiceRequestModel({
+      stayId: stayDoc._id,
+      roomNumber: '205',
+      guestName: 'John Winston',
+      department: DEPARTMENTS.RESTAURANT,
+      summaryText: 'Order generated: Chicken Soup for Room No: 205 / John Winston',
+      originalGuestText: 'Chicken soup please',
+      status: REQUEST_STATUS.PENDING,
+    });
+    vi.spyOn(ticketDoc, 'save').mockResolvedValue(ticketDoc);
+    vi.spyOn(ServiceRequestModel, 'findById').mockResolvedValueOnce(ticketDoc);
+    const chatCreateSpy = vi
+      .spyOn(ChatMessageModel, 'create')
+      .mockImplementationOnce((async (doc: unknown) => {
+        return new ChatMessageModel(doc as Record<string, unknown>);
+      }) as unknown as typeof ChatMessageModel.create);
+
+    const etaStartRes = await request(app)
+      .patch(`/api/requests/${ticketDoc._id}/status`)
+      .set('Authorization', `Bearer ${restaurantToken}`)
+      .send({
+        status: REQUEST_STATUS.IN_PROGRESS,
+        etaMinutes: 15,
+        staffNote: 'Chef is preparing fresh soup now',
+      });
+
+    expect(etaStartRes.status).toBe(200);
+    expect(etaStartRes.body.data.status).toBe(REQUEST_STATUS.IN_PROGRESS);
+    expect(etaStartRes.body.data.etaMinutes).toBe(15);
+    expect(etaStartRes.body.data.staffNote).toBe('Chef is preparing fresh soup now');
+    expect(etaStartRes.body.data.startedAt).toBeDefined();
+    expect(chatCreateSpy).toHaveBeenCalledOnce();
+  });
 });

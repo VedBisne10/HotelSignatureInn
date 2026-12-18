@@ -846,10 +846,13 @@ export const StaffAndRoomsTab: React.FC = () => {
                             </span>
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${room.status === 'occupied'
-                                  ? 'bg-[#111111] text-[#F5D061]'
-                                  : 'bg-emerald-100 text-emerald-900'
-                                  }`}
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  room.status === 'occupied'
+                                    ? 'bg-[#111111] text-[#F5D061]'
+                                    : room.status === 'maintenance'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-emerald-100 text-emerald-900'
+                                }`}
                               >
                                 {room.status}
                               </span>

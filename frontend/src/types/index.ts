@@ -97,6 +97,9 @@ export interface ServiceRequest {
   isFallbackToReception: boolean;
   status: RequestStatus;
   priority: RequestPriority;
+  startedAt?: string;
+  etaMinutes?: number;
+  staffNote?: string;
   reassignedFrom?: DepartmentCode;
   completionAiMessage?: string;
   completedAt?: string;

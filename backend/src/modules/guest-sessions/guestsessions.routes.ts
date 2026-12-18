@@ -7,14 +7,18 @@ import {
   addGuestMemberController,
   checkInStayController,
   checkOutStayController,
+  extendStayController,
   getStayByIdController,
   listStaysController,
+  transferStayRoomController,
 } from './guestsessions.controller';
 import {
   checkInBodySchema,
+  extendStayBodySchema,
   guestMemberInputSchema,
   listStaysQuerySchema,
   stayIdParamsSchema,
+  transferRoomBodySchema,
 } from './guestsessions.validation';
 
 const guestSessionsRouter = Router();
@@ -46,6 +50,18 @@ guestSessionsRouter.post(
   '/:stayId/guests',
   validateRequest({ params: stayIdParamsSchema, body: guestMemberInputSchema }),
   addGuestMemberController
+);
+
+guestSessionsRouter.patch(
+  '/:stayId/extend',
+  validateRequest({ params: stayIdParamsSchema, body: extendStayBodySchema }),
+  extendStayController
+);
+
+guestSessionsRouter.post(
+  '/:stayId/transfer-room',
+  validateRequest({ params: stayIdParamsSchema, body: transferRoomBodySchema }),
+  transferStayRoomController
 );
 
 guestSessionsRouter.post(

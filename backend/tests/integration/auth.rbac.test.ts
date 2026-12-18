@@ -163,6 +163,19 @@ describe('Phase 2 Auth, QR Verification, Checkout Revocation & RBAC', () => {
     qrDoc.stayId = stayId;
     qrDoc.expiresAt = new Date(Date.now() + 86400000);
 
+    // 0b. Active QR inspect returns bound `roomNumber` so guest UI only needs Last Name
+    const inspectRes = await request(app).get(`/api/auth/guest/qr/${qrToken}`);
+    expect(inspectRes.status).toBe(200);
+    expect(inspectRes.body.data.roomNumber).toBe('101');
+
+    // 0c. Last-name-only login (omitting roomNumber) resolves room automatically from the QR
+    const lastNameOnlyRes = await request(app).post('/api/auth/guest/verify').send({
+      qrToken,
+      lastName: 'Winston',
+    });
+    expect(lastNameOnlyRes.status).toBe(200);
+    expect(lastNameOnlyRes.body.data.session.roomNumber).toBe('101');
+
     // 1. Wrong room number fails
     const wrongRoomRes = await request(app).post('/api/auth/guest/verify').send({
       qrToken,

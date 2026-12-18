@@ -92,6 +92,19 @@ const serviceRequestSchema = new Schema<IServiceRequestDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Employee',
     },
+    startedAt: {
+      type: Date,
+    },
+    etaMinutes: {
+      type: Number,
+      min: 1,
+      max: 240,
+    },
+    staffNote: {
+      type: String,
+      trim: true,
+      maxlength: 240,
+    },
     reassignedFrom: {
       type: String,
       lowercase: true,

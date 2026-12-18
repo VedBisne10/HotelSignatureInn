@@ -213,6 +213,22 @@ export const createRoom = async (input: CreateRoomInput) => {
 };
 
 export const updateRoom = async (roomId: string, input: UpdateRoomInput) => {
+  const existing = await RoomModel.findById(roomId);
+  if (!existing) {
+    throw new AppError('Room not found.', 404, 'ROOM_NOT_FOUND');
+  }
+
+  if (input.status && input.status !== 'occupied') {
+    const { occupiedSet } = await getActiveOccupiedRoomNumbers();
+    if (occupiedSet.has(existing.roomNumber.trim().toLowerCase())) {
+      throw new AppError(
+        `Room ${existing.roomNumber} currently has an active checked-in guest. Please check out or transfer the stay before changing room status.`,
+        400,
+        'OCCUPIED_ROOM_STATUS_LOCKED'
+      );
+    }
+  }
+
   const updated = await RoomModel.findByIdAndUpdate(roomId, input, {
     new: true,
     runValidators: true,

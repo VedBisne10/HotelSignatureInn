@@ -30,6 +30,8 @@ export const updateRequestStatusBodySchema = z.object({
     REQUEST_STATUS.COMPLETED,
     REQUEST_STATUS.CANCELLED,
   ]),
+  etaMinutes: z.coerce.number().int().min(1).max(240).optional(),
+  staffNote: z.string().trim().max(240).optional(),
 });
 
 export const reassignRequestBodySchema = z.object({
