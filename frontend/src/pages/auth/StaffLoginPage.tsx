@@ -123,36 +123,36 @@ export const StaffLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-transparent overflow-hidden">
-      {/* Left Side: Full-Bleed Edge-to-Edge Showcase Image with Subtle Cinema Zoom */}
-      <div className="lg:col-span-7 relative h-72 sm:h-96 lg:h-auto lg:min-h-screen bg-[#111111] overflow-hidden">
-        <img
-          src={loginHeroImg}
-          alt="Hotel Signature Inn Smart Concierge & Operations"
-          decoding="sync"
-          fetchPriority="high"
-          className="w-full h-full object-cover object-[22%_center] contrast-[1.02] animate-hero-zoom"
-        />
-        <div className="absolute top-6 left-6 animate-gentle-float">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2.5 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] hover:scale-105 transition-transform duration-200"
-          >
-            <Building2 className="h-5 w-5 text-[#F5D061]" />
-            <span className="font-serif text-base font-bold tracking-wide">
-              Hotel Signature Inn
-            </span>
-          </Link>
-        </div>
+    <div className="relative min-h-screen w-full flex items-center justify-center px-4 py-12 overflow-hidden bg-[#1B130C]">
+      {/* Full-Page Blurred Luxury Lobby Background */}
+      <img
+        src={loginHeroImg}
+        alt="Hotel Signature Inn Lobby"
+        decoding="sync"
+        fetchPriority="high"
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center blur-md scale-105 brightness-[0.82]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#111111]/35 via-[#111111]/25 to-[#111111]/45"
+      />
+
+      {/* Top-Left Brand Link */}
+      <div className="fixed top-5 left-5 z-20">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 rounded-full bg-[#111111]/80 backdrop-blur-md border border-[#DFC484]/70 px-4 py-2 text-white shadow-lg hover:bg-[#111111] hover:text-[#F5D061] transition-colors duration-200"
+        >
+          <Building2 className="h-4 w-4 text-[#F5D061]" />
+          <span className="font-serif text-sm font-bold tracking-wide">
+            Hotel Signature Inn
+          </span>
+        </Link>
       </div>
 
-      {/* Right Side: Full-Height Login & Create Account Section with 3D Animated Form Transitions */}
-      <div className="relative lg:col-span-5 flex items-center justify-center px-6 sm:px-12 py-10 lg:min-h-screen bg-transparent lg:border-l-2 border-[#DFC484]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-gradient-to-bl from-[#F5D061]/25 to-transparent blur-3xl animate-orb-drift"
-        />
-        <div className="relative z-10 max-w-md w-full space-y-6 animate-fade-up-3d">
+      {/* Centered Login & Create Account Card */}
+      <div className="relative z-10 max-w-md w-full rounded-3xl bg-[#F9F6F0]/95 backdrop-blur-md border-2 border-[#DFC484] border-t-4 border-t-[#C89B3C] p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-6 animate-fade-up-3d">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-[#9A7018]">
               Staff & Operations Portal
@@ -378,7 +378,6 @@ export const StaffLoginPage: React.FC = () => {
               </button>
             </form>
           )}
-        </div>
       </div>
     </div>
   );
