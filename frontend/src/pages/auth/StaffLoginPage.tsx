@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, LockKeyhole, UserPlus } from 'lucide-react';
 import loginHeroImg from '../../assets/images/login-hero.jpg';
+import { TermsAndPrivacyModal } from '../../components/auth/TermsAndPrivacyModal';
 import { useAuth } from '../../context/AuthContext';
 import { useDepartments } from '../../hooks/useDepartments';
 import { extractErrorMessage, publicApi } from '../../services/api';
@@ -37,6 +38,8 @@ export const StaffLoginPage: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [policyModal, setPolicyModal] = useState<'terms' | 'privacy' | null>(null);
 
   useEffect(() => {
     publicApi
@@ -57,6 +60,10 @@ export const StaffLoginPage: React.FC = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions and Data & Privacy Policy to continue.');
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -81,6 +88,11 @@ export const StaffLoginPage: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions and Data & Privacy Policy to create an account.');
+      return;
+    }
 
     if (password.length < 8) {
       setError('Password must be at least 8 characters long.');
@@ -121,6 +133,46 @@ export const StaffLoginPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const renderPolicyAgreement = () => (
+    <label className="flex items-start gap-2.5 rounded-xl border border-[#E2DACB] bg-white/80 px-3 py-2.5 text-xs text-neutral-700 cursor-pointer select-none">
+      <input
+        type="checkbox"
+        required
+        checked={acceptedTerms}
+        onChange={(e) => {
+          setAcceptedTerms(e.target.checked);
+          if (e.target.checked) setError(null);
+        }}
+        className="mt-0.5 h-4 w-4 rounded border-[#C89B3C] accent-[#111111] cursor-pointer shrink-0"
+      />
+      <span className="leading-snug">
+        I agree to the{' '}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            setPolicyModal('terms');
+          }}
+          className="font-bold text-[#9A7018] underline hover:text-[#111111]"
+        >
+          Terms &amp; Conditions
+        </button>{' '}
+        and{' '}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            setPolicyModal('privacy');
+          }}
+          className="font-bold text-[#9A7018] underline hover:text-[#111111]"
+        >
+          Data &amp; Privacy Policy
+        </button>
+        .
+      </span>
+    </label>
+  );
 
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center px-4 py-12 overflow-hidden bg-[#1B130C]">
@@ -232,7 +284,13 @@ export const StaffLoginPage: React.FC = () => {
                   />
                 </div>
 
-                <button type="submit" disabled={loading} className="btn-black w-full py-3">
+                {renderPolicyAgreement()}
+
+                <button
+                  type="submit"
+                  disabled={loading || !acceptedTerms}
+                  className="btn-black w-full py-3 disabled:opacity-55 disabled:cursor-not-allowed"
+                >
                   <LockKeyhole className="h-4 w-4 text-[#C89B3C]" />
                   {loading ? 'Signing In...' : 'Sign In'}
                 </button>
@@ -372,13 +430,30 @@ export const StaffLoginPage: React.FC = () => {
                 </div>
               )}
 
-              <button type="submit" disabled={loading} className="btn-gold w-full py-3">
+              {renderPolicyAgreement()}
+
+              <button
+                type="submit"
+                disabled={loading || !acceptedTerms}
+                className="btn-gold w-full py-3 disabled:opacity-55 disabled:cursor-not-allowed"
+              >
                 <UserPlus className="h-4 w-4" />
                 {loading ? 'Creating Account...' : 'Create Account'}
               </button>
             </form>
           )}
       </div>
+
+      {policyModal && (
+        <TermsAndPrivacyModal
+          initialSection={policyModal}
+          onAccept={() => {
+            setAcceptedTerms(true);
+            setError(null);
+          }}
+          onClose={() => setPolicyModal(null)}
+        />
+      )}
     </div>
   );
 };

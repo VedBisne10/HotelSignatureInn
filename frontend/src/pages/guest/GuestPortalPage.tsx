@@ -541,6 +541,11 @@ export const GuestPortalPage: React.FC = () => {
               />
             </div>
 
+            <div className="rounded-xl border border-[#DFC484] bg-[#FBF5E6]/85 px-3.5 py-2.5 text-[11px] text-[#111111] leading-relaxed">
+              <strong className="text-[#9A7018]">{t.belongingsReminderTitle} </strong>
+              <span>{t.belongingsReminderBody}</span>
+            </div>
+
             <button type="submit" disabled={verifying} className="btn-black w-full py-3">
               {verifying ? t.signingIn : t.enterPortal}
             </button>

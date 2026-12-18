@@ -22,6 +22,8 @@ export interface GuestUiStrings {
   roomNumberLabel: string;
   lastNameLabel: string;
   lastNamePlaceholder: string;
+  belongingsReminderTitle: string;
+  belongingsReminderBody: string;
   enterPortal: string;
   signingIn: string;
   guestMenuTitle: string;
@@ -102,6 +104,9 @@ const EN_STRINGS: GuestUiStrings = {
   roomNumberLabel: 'Room Number',
   lastNameLabel: 'Last Name',
   lastNamePlaceholder: 'e.g. Winston',
+  belongingsReminderTitle: 'Friendly Reminder:',
+  belongingsReminderBody:
+    'Please keep your personal belongings and valuables secure in your room safe or with you at all times, and avoid sharing card or ID details in chat.',
   enterPortal: 'Enter Guest Portal',
   signingIn: 'Signing In...',
   guestMenuTitle: 'Guest Menu',
@@ -187,6 +192,9 @@ const HI_STRINGS: GuestUiStrings = {
   roomNumberLabel: 'कमरा नंबर',
   lastNameLabel: 'अंतिम नाम (Last Name)',
   lastNamePlaceholder: 'जैसे शर्मा / Sharma',
+  belongingsReminderTitle: 'सुखद अनुस्मारक:',
+  belongingsReminderBody:
+    'कृपया अपनी व्यक्तिगत वस्तुएं और कीमती सामान कमरे के सेफ़ में या अपने साथ सुरक्षित रखें, तथा चैट में कार्ड या पहचान-पत्र संबंधी संवेदनशील जानकारी साझा न करें।',
   enterPortal: 'गेस्ट पोर्टल खोलें',
   signingIn: 'साइन इन हो रहा है...',
   guestMenuTitle: 'अतिथि मेनू',
